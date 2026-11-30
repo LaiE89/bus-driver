@@ -103,6 +103,7 @@ namespace BusDriver.Gameplay.Monsters {
             shift.Scares.TelegraphActive = true;
             ScareDefinition telegraphScare = shift.Game.Config.Scare(TelegraphScareId);
             telegraph = telegraphScare != null ? shift.ScarePlayer.Begin(telegraphScare, ScareContext.For(brain)) : default(ScareHandle);
+            brain.Reveal();
             SetTell(1f);
             Log.Info(LogCat.Threat, $"{brain.MonsterId}: kill telegraph ({definition.killTelegraphSeconds:0.0} s, escape {escape.kind} {escape.seconds:0.0} s)");
             if (OnTelegraphStarted != null) {

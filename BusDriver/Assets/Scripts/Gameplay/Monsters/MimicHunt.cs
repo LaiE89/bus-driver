@@ -79,6 +79,7 @@ namespace BusDriver.Gameplay.Monsters {
             if (taken >= 1 && !OnFoot()) {
                 rushing = true;
                 stride = 0f;
+                brain.Reveal();
                 HoldSeat();
                 HoldMotion();
             }
@@ -185,6 +186,7 @@ namespace BusDriver.Gameplay.Monsters {
                 return;
             }
             shift.Views.Recreate(passenger, shift.Views.Look(lookId));
+            brain.Disguise();
         }
 
         // The victim's seat is theirs now, even if it still lists them for this frame.

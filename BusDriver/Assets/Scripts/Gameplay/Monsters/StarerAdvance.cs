@@ -141,6 +141,7 @@ namespace BusDriver.Gameplay.Monsters {
                 killing = false;
                 yield break;
             }
+            brain.Reveal();
             if (scare != null && shift.Scares != null) {
                 ScareHandle handle;
                 if (shift.Scares.Request(scare, ScareContext.For(brain), out handle)) {

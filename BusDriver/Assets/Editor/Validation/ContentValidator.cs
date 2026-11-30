@@ -283,6 +283,14 @@ namespace BusDriver.Editor.Validation {
                 if (brain == null || brain.Definition != monster || monster.logicPrefab.GetComponent<Gameplay.Passengers.Passenger>() == null) {
                     problems.Add($"{m}: logicPrefab must be its generated monster prefab (PrefabBuilder)");
                 }
+                if (monster.artView != null) {
+                    if (monster.artView.GetComponent<PassengerViewBase>() == null) {
+                        problems.Add($"{m} has an art view without a PassengerViewBase at its root");
+                    }
+                    if (monster.artView.GetComponentInChildren<Collider>(true) != null || monster.artView.GetComponentInChildren<Rigidbody>(true) != null) {
+                        problems.Add($"the art view of {m} holds a collider or rigidbody");
+                    }
+                }
             }
         }
 

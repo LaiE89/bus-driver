@@ -53,6 +53,22 @@ namespace BusDriver.Gameplay.Monsters {
         // Its kill sequence is running (the telegraph, or the kill scare after it)
         public bool InKillSequence { get { return Kill != null && Kill.IsRunning; } }
 
+        // It has shown its true form, which it keeps from then on
+        public bool Revealed { get; private set; }
+
+        // It is attacking: the disguise drops (the human view is swapped for its true form)
+        public void Reveal() {
+            if (Revealed || shift == null || shift.Views == null) {
+                return;
+            }
+            Revealed = shift.Views.ShowTrueForm(passenger, definition);
+        }
+
+        // The Mimic put on somebody else's look
+        public void Disguise() {
+            Revealed = false;
+        }
+
         // It reached Lethal and the kill-sequence slot is its own. KillSequence (T-M4-07) takes it
         // from here; MonsterSystem frees the slot again when nothing does.
         public event Action<MonsterBrain> OnReachedLethal;

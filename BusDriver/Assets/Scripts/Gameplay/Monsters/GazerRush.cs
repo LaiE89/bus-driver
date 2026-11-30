@@ -78,6 +78,7 @@ namespace BusDriver.Gameplay.Monsters {
                 rushing = true;
                 looked = 0f;
                 stride = 0f;
+                brain.Reveal();
                 HoldSeat();
                 HoldMotion();
             }

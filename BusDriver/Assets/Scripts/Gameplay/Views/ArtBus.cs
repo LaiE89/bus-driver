@@ -10,6 +10,12 @@ namespace BusDriver.Gameplay.Views {
     sealed class ArtBus {
         const float DoorSwing = 90f;
         const string ModelResource = "SKM_Bus_00";
+        // Measured on SKM_Bus_00: the step well runs from x 1.02 to 1.46, and a seated character's
+        // pelvis is this far above its soles
+        const float SillX = 1.46f;
+        const float StepX = 1.12f;
+        const float EdgeX = 0.98f;
+        const float SeatedLegHeight = 0.539f;
         static readonly Vector3 DriverEye = new Vector3(-0.7f, 1.9f, 4.6f);
 
         Transform bus;
@@ -51,6 +57,7 @@ namespace BusDriver.Gameplay.Views {
             rig.Bind();
             rig.RaiseSeat();
             rig.PlaceSeats();
+            rig.FitFloor();
             return rig;
         }
 
@@ -207,7 +214,9 @@ namespace BusDriver.Gameplay.Views {
         // beside the pad; using those put the passenger on the backrest. Row numbers stay put, so
         // the front rows are still the ones nearest the driver.
         void PlaceSeats() {
+            float floor = FloorY();
             List<Vector3> cushions = new List<Vector3>();
+            Dictionary<Vector3, Vector3> facings = new Dictionary<Vector3, Vector3>();
             Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++) {
                 Renderer renderer = renderers[i];
@@ -220,7 +229,13 @@ namespace BusDriver.Gameplay.Views {
                 }
                 Vector3 world = new Vector3(box.center.x, box.max.y, box.center.z);
                 world = ClearOfBack(renderer.transform, world, box);
-                cushions.Add(bus.InverseTransformPoint(world));
+                Vector3 spot = bus.InverseTransformPoint(world);
+                if (floor > 0f) {
+                    // The cushion gives a little, so the feet of a seated rider rest on the floor
+                    spot.y = Mathf.Min(spot.y, floor + SeatedLegHeight);
+                }
+                cushions.Add(spot);
+                facings[spot] = FacingOf(renderer.transform, box);
             }
             if (cushions.Count < 4) {
                 return;
@@ -250,7 +265,60 @@ namespace BusDriver.Gameplay.Views {
                 int index = count >= 4 ? Mathf.Min(column, count - 1) : Mathf.Clamp(Mathf.RoundToInt(column * (count - 1) / 3f), 0, count - 1);
                 Vector3 cushion = rows[row][index];
                 seat.transform.position = bus.TransformPoint(cushion);
+                seat.transform.rotation = bus.rotation * Quaternion.LookRotation(facings[cushion], Vector3.up);
             }
+        }
+
+        // Away from the backrest, bus-local, along whichever axis that mostly is: the rows face
+        // forward and the wall benches face each other across the aisle.
+        Vector3 FacingOf(Transform cushion, Bounds pad) {
+            Renderer[] parts = cushion.parent != null ? cushion.parent.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+            Vector3 nearest = Vector3.zero;
+            float best = float.MaxValue;
+            for (int i = 0; i < parts.Length; i++) {
+                if (!parts[i].name.Contains("Back") && !parts[i].name.Contains("Babk")) {
+                    continue;
+                }
+                Vector3 away = bus.InverseTransformVector(pad.center - parts[i].bounds.center);
+                away.y = 0f;
+                if (away.sqrMagnitude > 0.0001f && away.sqrMagnitude < best) {
+                    best = away.sqrMagnitude;
+                    nearest = away;
+                }
+            }
+            if (best > 0.36f) {
+                return Vector3.forward;
+            }
+            return Mathf.Abs(nearest.x) > Mathf.Abs(nearest.z)
+                ? new Vector3(Mathf.Sign(nearest.x), 0f, 0f)
+                : new Vector3(0f, 0f, Mathf.Sign(nearest.z));
+        }
+
+        // The seat frames stand on the cabin floor; the floor mesh's own bounds reach down into
+        // the step well and up over the wheel arches. 0 when the model has no frames.
+        float FloorY() {
+            float lowest = float.PositiveInfinity;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++) {
+                if (renderers[i].name.StartsWith("SM_BusSeat_Frame")) {
+                    lowest = Mathf.Min(lowest, bus.InverseTransformPoint(renderers[i].bounds.min).y);
+                }
+            }
+            return float.IsPositiveInfinity(lowest) ? 0f : lowest;
+        }
+
+        // Riders and the player on foot walk on this floor, not the greybox one under it
+        void FitFloor() {
+            BusCabin cabin = bus.GetComponent<BusCabin>();
+            Transform mesh = Find(root, "SM_Floor_INT_00");
+            Renderer floorMesh = mesh != null ? mesh.GetComponent<Renderer>() : null;
+            float floor = FloorY();
+            if (cabin == null || floorMesh == null || floor <= 0f) {
+                return;
+            }
+            float well = bus.InverseTransformPoint(floorMesh.bounds.min).y;
+            float z = cabin.transform.InverseTransformPoint(cabin.DoorStepWorld).z;
+            cabin.FitFloor(floor, new Vector3(SillX, well, z), new Vector3(StepX, well, z), new Vector3(EdgeX, floor, z));
         }
 
         static bool IsCushion(Transform node) {

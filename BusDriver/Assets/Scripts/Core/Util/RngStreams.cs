@@ -15,6 +15,8 @@ namespace BusDriver.Core.Util {
         public const string Menu = "menu";
         // Monster behaviour that isn't the Mimic's copying (D69)
         public const string Monster = "monster";
+        // Which outfit each human look wears tonight
+        public const string Outfit = "outfit";
 
         const uint FnvOffset = 2166136261;
         const uint FnvPrime = 16777619;

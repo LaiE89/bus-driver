@@ -38,6 +38,8 @@ MonoBehaviour:
     - It wears their face.
     hint: Kick it off before it is the last one aboard.
     icon: {fileID: 0}
+  artView: {fileID: 2250802740312702803, guid: ac195af193182446783756e9f229f0ff, type: 3}
+  scareHead: {fileID: 6546851246337294528, guid: 5ec9d5dd5cbcd48659a59c0549342317, type: 3}
   logicPrefab: {fileID: 5546065236913089274, guid: d1c7689da431e425ab87ec769ac1b0bb, type: 3}
   references:
     version: 2

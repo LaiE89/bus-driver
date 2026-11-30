@@ -39,6 +39,8 @@ MonoBehaviour:
     - On foot, meeting its eyes is the same as the camera.
     hint: Don't watch it. Don't watch the camera while it rides.
     icon: {fileID: 0}
+  artView: {fileID: 5449835341541479695, guid: d2061c20bca224b4abd2d284caebaedc, type: 3}
+  scareHead: {fileID: 9141866039183435587, guid: b990701fa2863400cb26760204ac6496, type: 3}
   logicPrefab: {fileID: 810000000000000101, guid: c33e0223d4e56f708192a3b4c5d6e7f8, type: 3}
   references:
     version: 2

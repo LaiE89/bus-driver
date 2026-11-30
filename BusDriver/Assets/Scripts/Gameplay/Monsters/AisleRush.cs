@@ -22,7 +22,11 @@ namespace BusDriver.Gameplay.Monsters {
             Vector3 before = passenger.transform.position;
             passenger.RushStep(step, metresPerSecond);
             travelled += Vector3.Distance(before, passenger.transform.position);
-            return Vector3.Distance(passenger.transform.position, world) <= reachMetres;
+            bool reached = Vector3.Distance(passenger.transform.position, world) <= reachMetres;
+            if (reached) {
+                passenger.StopRush();
+            }
+            return reached;
         }
 
         // How many full metres of travel are waiting, and drop them from the accumulator.

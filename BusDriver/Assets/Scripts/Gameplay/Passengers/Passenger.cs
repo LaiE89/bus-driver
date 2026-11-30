@@ -421,7 +421,7 @@ namespace BusDriver.Gameplay.Passengers {
             cabin.Register(this);
             transform.SetParent(cabin.PassengerRoot, true);
             transform.localPosition = cabin.SeatLocal(seat);
-            transform.localRotation = Quaternion.identity;
+            transform.localRotation = cabin.SeatLocalRotation(seat);
             SetSeatedPose(true);
             State = PassengerState.Seated;
             BeginStopWatch();
@@ -521,7 +521,9 @@ namespace BusDriver.Gameplay.Passengers {
             transform.SetParent(Cabin.PassengerRoot, true);
             IsAboard = true;
             Cabin.Register(this);
+            yield return WalkLocal(Cabin.DoorSillLocal);
             yield return WalkLocal(Cabin.DoorStepLocal);
+            yield return WalkLocal(Cabin.DoorEdgeLocal);
             yield return WalkLocal(Cabin.AisleAtDoorLocal);
 
             // Stand in the stairwell, say where they're going and wait for the driver to decide.
@@ -553,7 +555,11 @@ namespace BusDriver.Gameplay.Passengers {
             Cabin.NotifyBoarded(this);
 
             yield return WalkLocal(Cabin.SeatAisleLocal(Seat));
-            yield return Slide(Cabin.SeatLocal(Seat), Quaternion.identity);
+            // The view starts sitting down as the slide starts; the logic pose follows when it lands
+            if (view != null) {
+                view.SetPose(PassengerPose.Seated);
+            }
+            yield return Slide(Cabin.SeatLocal(Seat), Cabin.SeatLocalRotation(Seat));
             SetSeatedPose(true);
             State = PassengerState.Seated;
             BeginStopWatch();
@@ -581,6 +587,7 @@ namespace BusDriver.Gameplay.Passengers {
             if (Shift != null && Shift.Riders != null) {
                 Shift.Riders.MarkRefused(this);
             }
+            yield return WalkLocal(Cabin.DoorEdgeLocal);
             yield return WalkLocal(Cabin.DoorStepLocal);
             yield return StepOffAndVanish(doors);
         }
@@ -637,6 +644,7 @@ namespace BusDriver.Gameplay.Passengers {
             yield return QueueLocal(
                 () => Cabin.ExitQueueLocal(this),
                 () => Cabin.IsExitQueueHead(this) && doors.TryEnter(this));
+            yield return WalkLocal(Cabin.DoorEdgeLocal);
             yield return WalkLocal(Cabin.DoorStepLocal);
             // They have their say from the step, where the driver can still hear them
             FaceDriver();
@@ -646,6 +654,7 @@ namespace BusDriver.Gameplay.Passengers {
 
         // Shared tail of every exit, refused or delivered: off the step, clear of the bus, gone
         IEnumerator StepOffAndVanish(BusDoors doors) {
+            yield return WalkLocal(Cabin.DoorSillLocal);
             transform.SetParent(null, true);
             yield return WalkWorld(() => Cabin.DoorOutsideWorld, null);
 
@@ -822,7 +831,7 @@ namespace BusDriver.Gameplay.Passengers {
             }
             Seat = seat;
             transform.localPosition = Cabin.SeatLocal(seat);
-            transform.localRotation = Quaternion.identity;
+            transform.localRotation = Cabin.SeatLocalRotation(seat);
             SetSeatedPose(true);
             RefreshInteractable();
             return true;
@@ -857,6 +866,11 @@ namespace BusDriver.Gameplay.Passengers {
             } else {
                 SetLocomotion(0f);
             }
+        }
+
+        // A sprint that got where it was going: it stands there while the kill plays
+        public void StopRush() {
+            SetLocomotion(0f);
         }
 
         protected void VacateSeat() {

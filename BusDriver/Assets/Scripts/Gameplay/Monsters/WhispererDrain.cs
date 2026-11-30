@@ -30,9 +30,20 @@ namespace BusDriver.Gameplay.Monsters {
             brain = owner;
             config = owner.Definition.Ability<WhispererDrainConfig>() ?? new WhispererDrainConfig();
             volume = StageVolume(ThreatStage.Dormant);
+            brain.Meter.OnStageChanged += HandleStageChanged;
+        }
+
+        // It never kills, so its attack is the full-strength drain at Lethal
+        void HandleStageChanged(MonsterBrain owner, ThreatStage from, ThreatStage to) {
+            if (to == ThreatStage.Lethal) {
+                brain.Reveal();
+            }
         }
 
         void OnDestroy() {
+            if (brain != null && brain.Meter != null) {
+                brain.Meter.OnStageChanged -= HandleStageChanged;
+            }
             StopAll();
         }
 

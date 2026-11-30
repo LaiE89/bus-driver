@@ -104,7 +104,11 @@ namespace BusDriver.Gameplay.Bus {
         }
 
         public Vector3 AisleAtDoorLocal { get { return ToLocal(aisleAtDoor); } }
-        public Vector3 DoorStepLocal { get { return ToLocal(doorStep); } }
+        public Vector3 DoorStepLocal { get { return floorFitted ? FromBus(stepInBus) : ToLocal(doorStep); } }
+        // The outer lip of the step, in the doorway
+        public Vector3 DoorSillLocal { get { return floorFitted ? FromBus(sillInBus) : DoorStepLocal; } }
+        // The top of the step, where the cabin floor begins. Without a step well it is the step.
+        public Vector3 DoorEdgeLocal { get { return floorFitted ? FromBus(edgeInBus) : DoorStepLocal; } }
         public Vector3 DoorStepWorld { get { return doorStep.position; } }
         public Vector3 StandPointLocal { get { return ToLocal(standPoint); } }
         public Vector3 StandPointWorld { get { return standPoint.position; } }
@@ -181,8 +185,40 @@ namespace BusDriver.Gameplay.Bus {
             return new Vector3(AisleAtDoorLocal.x, AisleAtDoorLocal.y, local.z);
         }
 
+        // Which way somebody in this seat faces: the wall benches face across the aisle
+        public Quaternion SeatLocalRotation(BusSeat seat) {
+            return Quaternion.Inverse(passengerRoot.rotation) * seat.transform.rotation;
+        }
+
         Vector3 ToLocal(Transform node) {
             return passengerRoot.InverseTransformPoint(node.position);
+        }
+
+        Vector3 FromBus(Vector3 inBus) {
+            return passengerRoot.InverseTransformPoint(transform.TransformPoint(inBus));
+        }
+
+        bool floorFitted;
+        Vector3 sillInBus;
+        Vector3 stepInBus;
+        Vector3 edgeInBus;
+
+        // The bus art has its own floor and step well (ArtBus). Everyone walks on those: the aisle,
+        // the driver's standing spot and the floor the player on foot stands on move to floorY.
+        // Positions are bus-local. The DoorStep anchor stays, because stops line up with it.
+        internal void FitFloor(float floorY, Vector3 sill, Vector3 step, Vector3 edge) {
+            float rise = floorY - transform.InverseTransformPoint(aisleAtDoor.position).y;
+            Vector3 up = transform.TransformVector(new Vector3(0f, rise, 0f));
+            aisleAtDoor.position += up;
+            standPoint.position += up;
+            Transform floor = interiorColliders != null ? interiorColliders.transform.Find("Floor") : null;
+            if (floor != null) {
+                floor.position += up;
+            }
+            sillInBus = sill;
+            stepInBus = step;
+            edgeInBus = edge;
+            floorFitted = true;
         }
 
         // Which way down the aisle leads away from the door. Read off the seats so it holds

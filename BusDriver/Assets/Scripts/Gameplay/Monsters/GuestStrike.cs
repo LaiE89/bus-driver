@@ -103,6 +103,7 @@ namespace BusDriver.Gameplay.Monsters {
             ClearTweak();
             rushing = true;
             stride = 0f;
+            brain.Reveal();
             HoldSeat();
             HoldMotion();
         }
@@ -222,6 +223,7 @@ namespace BusDriver.Gameplay.Monsters {
                 return;
             }
             striking = true;
+            brain.Reveal();
             StartCoroutine(PlayKill(shoulder));
         }
 

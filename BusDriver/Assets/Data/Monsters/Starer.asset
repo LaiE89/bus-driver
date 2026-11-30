@@ -41,6 +41,8 @@ MonoBehaviour:
     - It vanishes into a closer seat whenever nobody is looking.
     hint: It only moves when you aren't looking.
     icon: {fileID: 0}
+  artView: {fileID: 8391089707281948493, guid: 7089ead9041c547d3b0c66e623ad83e7, type: 3}
+  scareHead: {fileID: 6630262869370031879, guid: fdf7f92b228e84abe94f50f754df9cdb, type: 3}
   logicPrefab: {fileID: 2439779750513369075, guid: 74533426f8229471dbd05a060b350b10, type: 3}
   references:
     version: 2
