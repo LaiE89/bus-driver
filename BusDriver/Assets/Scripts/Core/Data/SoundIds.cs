@@ -17,6 +17,7 @@ namespace BusDriver.Core.Data {
         public const string PaxMutterLoop = "pax.mutter_loop";
         public const string MonTelegraphRumble = "mon.telegraph_rumble";
         public const string MonExpel = "mon.expel";
+        public const string MonKickoff = "mon.kickoff";
         public const string MonStarerSting = "mon.starer.sting";
         public const string MonStarerKill = "mon.starer.kill";
         public const string MonGazerSprint = "mon.gazer.sprint";
@@ -44,13 +45,14 @@ namespace BusDriver.Core.Data {
         public const string UiMoneyDown = "ui.money_down";
         public const string UiTypeTick = "ui.type_tick";
         public const string MusGameoverSting = "mus.gameover_sting";
+        public const string MusMainMenu = "mus.main_menu";
 
         public static readonly string[] All = {
             BusEngineLoop, BusHandbrake, BusDoorOpen, BusDoorClose, BusFareTap, BusStopRequest, BusRumbleStrip,
             CctvSwitch,
             AmbWind, AmbTunnel, AmbLampBuzz,
             PaxMutterLoop,
-            MonTelegraphRumble, MonExpel, MonStarerSting, MonStarerKill,
+            MonTelegraphRumble, MonExpel, MonKickoff, MonStarerSting, MonStarerKill,
             MonGazerSprint, MonGazerKill, MonGuestTweak, MonGuestSprint, MonGuestKill,
             MonMimicTake, MonMimicSprint, MonMimicKill,
             MonWhisperLoop, MonWhisperFeedLoop,
@@ -58,7 +60,7 @@ namespace BusDriver.Core.Data {
             HalFootstepsBehind, HalDoorChime, HalWindowKnock, HalStaticBurst, HalWhisperDriver,
             SanHeartbeatLoop, DeathFallWind, DeathFallImpact, DeathBlackout,
             UiClick, UiMoneyUp, UiMoneyDown, UiTypeTick,
-            MusGameoverSting,
+            MusGameoverSting, MusMainMenu,
         };
     }
 }

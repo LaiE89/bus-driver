@@ -305,7 +305,7 @@ namespace BusDriver.Gameplay.Shift {
             }
         }
 
-        // The end screens quiet the bus. UI sounds ignore the listener pause.
+        // The end screens quiet the bus. UI and music (the Game Over stinger) ignore the listener pause.
         void ApplyEndScreenAudio(ShiftState state) {
             bool end = state == ShiftState.Summary || state == ShiftState.GameOver || state == ShiftState.RunWon;
             if (end == endScreenAudio) {

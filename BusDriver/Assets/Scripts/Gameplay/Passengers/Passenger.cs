@@ -52,6 +52,8 @@ namespace BusDriver.Gameplay.Passengers {
         public PassengerViewBase View { get { return view; } }
         // Sat down after boarding, or was placed straight into a seat (a monster's grace starts, §2.9)
         public event Action<Passenger> Seated;
+        // The driver kicked them out (the kick went through, and they're about to walk off)
+        public event Action<Passenger> Kicked;
         // Seat zone preference (§2.6, §2.9): a monster may prefer a zone, and a second one after it
         public SeatZone PreferredZone { get; private set; } = SeatZone.Any;
         public SeatZone FallbackZone { get; private set; } = SeatZone.Any;
@@ -437,6 +439,9 @@ namespace BusDriver.Gameplay.Passengers {
             }
             WasKicked = true;
             Cabin.NotifyKicked(this);
+            if (Kicked != null) {
+                Kicked(this);
+            }
             StartCoroutine(LeaveRoutine(true));
             return true;
         }

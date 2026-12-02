@@ -77,6 +77,8 @@ namespace BusDriver.Editor.Builders {
             S(SoundIds.PaxMutterLoop, AudioGroup.Voice, true, true, "[muttering]"),
             S(SoundIds.MonTelegraphRumble, AudioGroup.Scares, false, false),
             S(SoundIds.MonExpel, AudioGroup.Scares, true, false),
+            // Three takes in the asset (sfx_kickoff_01..03_nl.wav); the seed only knows the first
+            Clip(S(SoundIds.MonKickoff, AudioGroup.Scares, false, false), "Others/sfx_kickoff_01_nl.wav", 1f),
             S(SoundIds.MonStarerSting, AudioGroup.Scares, false, false),
             S(SoundIds.MonStarerKill, AudioGroup.Scares, false, false),
             S(SoundIds.MonGazerSprint, AudioGroup.Scares, true, false),
@@ -105,7 +107,8 @@ namespace BusDriver.Editor.Builders {
             S(SoundIds.UiMoneyUp, AudioGroup.Ui, false, false),
             S(SoundIds.UiMoneyDown, AudioGroup.Ui, false, false),
             Clip(S(SoundIds.UiTypeTick, AudioGroup.Ui, false, false), "Others/Dialogue.wav", 0.1f, 0.5f),
-            S(SoundIds.MusGameoverSting, AudioGroup.Music, false, false),
+            Clip(S(SoundIds.MusGameoverSting, AudioGroup.Music, false, true), "Music/sfx_deathstinger_lp.ogg", 0.7f),
+            Clip(S(SoundIds.MusMainMenu, AudioGroup.Music, false, true), "Music/mus_main_menu_opt3_136bpm_lp.ogg", 0.7f),
         };
 
         public static string SoundRelativePath(string id) {

@@ -91,6 +91,7 @@ namespace BusDriver.Gameplay.Monsters {
             attention = services.Attention;
             passenger.SetSeatPreference(definition.seatZonePreference, definition.seatZoneFallback);
             passenger.Seated += HandleSeated;
+            passenger.Kicked += HandleKicked;
             meter.Init(this);
             meter.OnStageChanged += HandleStageChanged;
             system.Register(this);
@@ -126,6 +127,7 @@ namespace BusDriver.Gameplay.Monsters {
         void OnDestroy() {
             if (passenger != null) {
                 passenger.Seated -= HandleSeated;
+                passenger.Kicked -= HandleKicked;
             }
             if (meter != null) {
                 meter.OnStageChanged -= HandleStageChanged;
@@ -138,6 +140,11 @@ namespace BusDriver.Gameplay.Monsters {
         // No greybox monster refuses a kick (§2.13); the hook exists for future content
         public bool AllowKick(Passenger rider) {
             return true;
+        }
+
+        // Kicking a monster off gets its own sting (one of the mon.kickoff takes, picked at random)
+        void HandleKicked(Passenger rider) {
+            MonsterSounds.Play(shift, SoundIds.MonKickoff, null);
         }
 
         // §2.9 Grace: the meter only starts after the monster first sits down

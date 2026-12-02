@@ -4616,6 +4616,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: BusDriver.Gameplay::BusDriver.Gameplay.Audio.SceneAmbience
   loops:
   - amb.wind
+  - mus.main_menu
 --- !u!114 &1252091408
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: BusDriver.Core::BusDriver.Core.Data.SoundDefinition
   id: mus.gameover_sting
   clips:
-  - {fileID: 8300000, guid: eacac2290d7c3427082236506fc8b2b6, type: 3}
-  volume: 0.35
+  - {fileID: 8300000, guid: 21343219bc0d4347a843350ff988d001, type: 3}
+  volume: 0.7
   volumeJitter: 0
   pitch: 1
   pitchJitter: 0
@@ -23,9 +23,9 @@ MonoBehaviour:
   spatial: 0
   minDistance: 1
   maxDistance: 25
-  loop: 0
-  maxVoices: 4
+  loop: 1
+  maxVoices: 1
   priority: 128
   cooldown: 0
   caption: 
-  placeholder: 1
+  placeholder: 0
