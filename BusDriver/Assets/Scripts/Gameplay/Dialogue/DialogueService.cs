@@ -36,10 +36,14 @@ namespace BusDriver.Gameplay.Dialogue {
         ShiftDirector director;
         Coroutine running;
         bool stickyHold;
+        // The player pressed to hurry the line on: the typing finishes at once, or the hold ends
+        bool skip;
 
         public bool IsPlaying { get { return running != null; } }
         // Panel stays up while typing or holding a sticky finished line
         public bool IsShowing { get { return IsPlaying || stickyHold; } }
+        // Still revealing characters, as opposed to holding the finished line
+        public bool IsTyping { get; private set; }
         public string Speaker { get; private set; } = "";
         // What the typewriter has revealed so far
         public string VisibleText { get; private set; } = "";
@@ -113,6 +117,17 @@ namespace BusDriver.Gameplay.Dialogue {
             });
         }
 
+        // The talk button while a line is up: a line still typing shows the rest of itself, and a
+        // finished one gives way to the next (or the box clears). A sticky door greeting waits for
+        // accept instead. False when there was nothing to hurry, so the press can do something else.
+        public bool Advance() {
+            if (running == null) {
+                return false;
+            }
+            skip = true;
+            return true;
+        }
+
         // Nothing carries across a night boundary or a death
         public void Clear() {
             pending.Clear();
@@ -127,6 +142,7 @@ namespace BusDriver.Gameplay.Dialogue {
             // The coroutine is already dead; keep the view from showing a half-typed line
             pending.Clear();
             running = null;
+            IsTyping = false;
             stickyHold = false;
             Speaker = "";
             VisibleText = "";
@@ -136,6 +152,7 @@ namespace BusDriver.Gameplay.Dialogue {
         void Begin(Pending line) {
             StopRunning();
             stickyHold = false;
+            skip = false;
             Speaker = line.Speaker;
             running = StartCoroutine(TypeLine(line.Text, line.Sticky));
         }
@@ -145,7 +162,15 @@ namespace BusDriver.Gameplay.Dialogue {
             VisibleText = "";
             Changed();
             float perCharacter = Mathf.Max(0f, secondsPerCharacter);
+            IsTyping = true;
             for (int i = 0; i < text.Length; i++) {
+                if (skip) {
+                    skip = false;
+                    visible.Append(text, i, text.Length - i);
+                    VisibleText = visible.ToString();
+                    Changed();
+                    break;
+                }
                 visible.Append(text[i]);
                 VisibleText = visible.ToString();
                 Changed();
@@ -156,6 +181,9 @@ namespace BusDriver.Gameplay.Dialogue {
                     yield return new WaitForSeconds(perCharacter);
                 }
             }
+            IsTyping = false;
+            // A press that landed as the last character went in was for the typing, not the hold
+            skip = false;
             if (sticky) {
                 // Stay until Accept / Refuse / Clear; queued lines wait behind the hold
                 running = null;
@@ -163,9 +191,10 @@ namespace BusDriver.Gameplay.Dialogue {
                 Changed();
                 yield break;
             }
-            if (holdSeconds > 0f) {
-                yield return new WaitForSeconds(holdSeconds);
+            for (float held = 0f; held < holdSeconds && !skip; held += Time.deltaTime) {
+                yield return null;
             }
+            skip = false;
             running = null;
             if (pending.Count > 0) {
                 Begin(pending.Dequeue());
@@ -185,6 +214,7 @@ namespace BusDriver.Gameplay.Dialogue {
         }
 
         void StopRunning() {
+            IsTyping = false;
             if (running != null) {
                 StopCoroutine(running);
                 running = null;

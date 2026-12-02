@@ -14,6 +14,11 @@ namespace BusDriver.UI.Hud {
             return input.GetPromptString(action, input.ActiveFamily, Has);
         }
 
+        // One end of an axis, like the brake trigger of Throttle
+        public static string Key(InputService input, InputAction action, string compositePart) {
+            return input.GetPromptString(action, input.ActiveFamily, Has, compositePart);
+        }
+
         // Prompt lines one under the other: icons are taller than the words, so they need the room
         public static string Lines(InputService input, string lines) {
             return DeviceFamilies.IsGamepad(input.ActiveFamily) && lines != "" ? "<line-height=150%>" + lines : lines;

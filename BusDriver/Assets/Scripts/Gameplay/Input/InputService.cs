@@ -307,10 +307,18 @@ namespace BusDriver.Gameplay.Input {
         }
 
         public string GetPromptString(InputAction action, DeviceFamily family, Predicate<string> hasGlyph) {
+            return GetPromptString(action, family, hasGlyph, null);
+        }
+
+        // compositePart picks one end of an axis ("negative" = L2 for Throttle); null takes every button
+        public string GetPromptString(InputAction action, DeviceFamily family, Predicate<string> hasGlyph, string compositePart) {
             List<string> parts = new List<string>();
             for (int b = 0; DeviceFamilies.IsGamepad(family) && b < action.bindings.Count; b++) {
                 InputBinding binding = action.bindings[b];
                 if (binding.isComposite || !InGroup(binding, GamepadGroup)) {
+                    continue;
+                }
+                if (compositePart != null && !(binding.isPartOfComposite && binding.name == compositePart)) {
                     continue;
                 }
                 string glyph = DeviceFamilies.GamepadGlyphName(binding.effectivePath, family);
@@ -329,6 +337,15 @@ namespace BusDriver.Gameplay.Input {
                 return string.Join(" ", parts);
             }
             return action.GetBindingDisplayString(InputBinding.MaskByGroup(KeyboardMouseGroup)).ToUpperInvariant();
+        }
+
+        public bool HasGamepadBinding(InputAction action) {
+            for (int b = 0; b < action.bindings.Count; b++) {
+                if (!action.bindings[b].isComposite && InGroup(action.bindings[b], GamepadGroup)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Mouse delta stays in pixels. A stick bound to the same action is only −1..1, and scaling
@@ -437,7 +454,7 @@ namespace BusDriver.Gameplay.Input {
 
         static string DisplayLabel(string actionName) {
             switch (actionName) {
-                case "CycleCamera": return "Camera";
+                case "CycleCamera": return "Camera (hold)";
                 case "LeaveSeat": return "Leave seat";
                 case "Kick": return "Reject";
                 default: return actionName;

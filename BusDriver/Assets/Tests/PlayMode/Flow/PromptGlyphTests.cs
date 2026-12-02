@@ -101,11 +101,13 @@ namespace BusDriver.Tests.PlayMode.Flow {
             yield return null;
             yield return null;
             Assert.AreEqual(DeviceFamily.Xbox, game.Input.ActiveFamily);
-            StringAssert.Contains("<sprite name=\"xb_a\">   Leave seat", prompt.text);
-            StringAssert.Contains("<sprite name=\"xb_x\">   Open doors", prompt.text);
+            StringAssert.Contains("<sprite name=\"xb_lb\">   Leave seat", prompt.text);
+            StringAssert.Contains("<sprite name=\"xb_rb\">   Open doors", prompt.text);
             Assert.AreEqual(2, Sprites(prompt), "both are drawn as icons");
             if (hint != null) {
                 Assert.AreEqual(2, Sprites(hint), "brake and camera");
+                StringAssert.Contains("<sprite name=\"xb_lt\">  Brake", hint.text);
+                StringAssert.Contains("<sprite name=\"xb_y\">  Hold for camera", hint.text);
             }
             Capture("xbox");
 
@@ -121,7 +123,7 @@ namespace BusDriver.Tests.PlayMode.Flow {
                     Assert.Greater(Sprites(text), 0, text.text + " isn't drawn as an icon");
                 }
             }
-            Assert.AreEqual(9, withIcon, "each rebindable row shows the pad's button beside its key");
+            Assert.AreEqual(8, withIcon, "each rebindable row but the keyboard-only handbrake shows the pad's button beside its key");
             if (System.Environment.GetEnvironmentVariable("BUSDRIVER_CAPTURE") == "1") {
                 CaptureUtil.CaptureWithCanvas("prompts_controls", shift.Mode.DriverCamera, controls.GetComponentInParent<Canvas>().rootCanvas);
             }
@@ -136,7 +138,7 @@ namespace BusDriver.Tests.PlayMode.Flow {
             yield return null;
             yield return null;
             Assert.AreEqual(DeviceFamily.PlayStation, game.Input.ActiveFamily);
-            StringAssert.Contains("<sprite name=\"ps_cross\">   Leave seat", prompt.text);
+            StringAssert.Contains("<sprite name=\"ps_l1\">   Leave seat", prompt.text);
             Assert.AreEqual(2, Sprites(prompt));
             Capture("playstation");
 

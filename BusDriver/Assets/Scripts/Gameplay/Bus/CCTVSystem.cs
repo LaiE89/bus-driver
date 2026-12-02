@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using BusDriver.Core.Data;
@@ -11,7 +12,7 @@ namespace BusDriver.Gameplay.Bus {
     // the cabin hides the road completely while the bus keeps moving.
     public class CCTVSystem : MonoBehaviour {
         [SerializeField] Camera homeCamera;
-        [Tooltip("Cycle order: Home → CAM 1 → Home (§2.2). One front cabin camera.")]
+        [Tooltip("Holding the camera button shows CAM 1; letting go is Home (§2.2). One front cabin camera.")]
         [SerializeField] CctvCamera[] cameras = new CctvCamera[0];
 
         // -1 is the home (driver) view
@@ -38,6 +39,8 @@ namespace BusDriver.Gameplay.Bus {
         FilmGrain grain;
         GameServices game;
         int homeLocks;
+        // The feed is up because the camera button is down, so letting go of it closes the feed
+        bool heldOpen;
 
         // The feed's film grain; the tunnel turns it up to 1.0 (§3.3)
         public float DefaultGrain { get { return 0.8f; } }
@@ -58,16 +61,28 @@ namespace BusDriver.Gameplay.Bus {
             Apply();
         }
 
+        // Hold to watch: the feed is up only while the camera button is held, and letting go puts the
+        // driver's eyes back on the road. Released during a pause, or when the seat is left and the
+        // Driving map goes quiet, it closes on the next frame that reads input.
         void Update() {
-            if (game != null && game.Pause.IsPaused) {
+            if (game == null || game.Pause.IsPaused) {
                 return;
             }
-            if (game != null && game.Input.Actions.CycleCamera.WasPressedThisFrame()) {
+            InputAction view = game.Input.Actions.CycleCamera;
+            if (view.WasPressedThisFrame() && !IsViewingCCTV) {
+                heldOpen = !IsHomeLocked;
                 Cycle();
+            }else if (heldOpen && !view.IsPressed()) {
+                heldOpen = false;
+                if (IsViewingCCTV) {
+                    game.Audio.Play(SoundIds.CctvSwitch);
+                    ShowHome();
+                }
             }
         }
 
         void OnDisable() {
+            heldOpen = false;
             ShowHome();
         }
 

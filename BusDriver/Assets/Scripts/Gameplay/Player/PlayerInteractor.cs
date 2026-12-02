@@ -14,12 +14,14 @@ namespace BusDriver.Gameplay.Player {
 
         readonly RaycastHit[] hits = new RaycastHit[16];
         GameServices game;
+        ShiftServices shift;
         PlayerModeController mode;
         Camera onFootCamera;
 
         // ShiftContext, with the input adapters (§4.5 step 3)
         public void Init(ShiftServices shift) {
             game = shift.Game;
+            this.shift = shift;
             mode = shift.Mode;
             onFootCamera = shift.OnFootCamera;
         }
@@ -30,10 +32,16 @@ namespace BusDriver.Gameplay.Player {
                 return;
             }
             SetCurrent(FindTarget(onFootCamera, onFootReach));
+            bool talk = game.Input.Actions.Interact.WasPressedThisFrame();
+            // A line on screen takes the press first, so hurrying a rider along never starts a new
+            // chat (each one is a sanity tick and a monster's cue). The seat still sits you down.
+            if (talk && !(Current is DriverSeat) && shift.Dialogue != null && shift.Dialogue.Advance()) {
+                return;
+            }
             if (Current == null) {
                 return;
             }
-            if (game.Input.Actions.Interact.WasPressedThisFrame()) {
+            if (talk) {
                 Current.Interact();
             }else if (Current.AltPrompt != "" && game.Input.Actions.Kick.WasPressedThisFrame()) {
                 Current.AltInteract();

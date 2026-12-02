@@ -26,7 +26,8 @@ namespace BusDriver.Tests.EditMode.Input {
 
         // Development-only actions have no pad binding in the §4.10 table; the pointer actions are
         // mouse by nature (a pad drives UI with Navigate/Submit/Cancel)
-        static readonly string[] NoPadBinding = { "Global/DebugOverlay", "Global/ToggleArt", "UI/Point", "UI/Click", "UI/ScrollWheel" };
+        // A pad brakes on L2 and can't turn a rider away, so the handbrake and refuse are keyboard-only
+        static readonly string[] NoPadBinding = { "Global/DebugOverlay", "Global/ToggleArt", "UI/Point", "UI/Click", "UI/ScrollWheel", "Driving/Handbrake", "Driving/RefuseRider" };
 
         // Both mean "back" on Esc; ScreenRouter handles them as one press (D57)
         static readonly string[][] AllowedSharedKeys = { new[] { "UI/Cancel", "Global/Pause" } };

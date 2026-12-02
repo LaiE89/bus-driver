@@ -142,8 +142,9 @@ namespace BusDriver.UI.Screens {
             for (int i = 0; i < rows.Count; i++) {
                 Row row = rows[i];
                 string key = input.GetBindingDisplayString(row.Binding.Action, row.Binding.BindingIndex).ToUpperInvariant();
-                // The row rebinds the key; on a pad its button stands beside it
-                if (DeviceFamilies.IsGamepad(input.ActiveFamily)) {
+                // The row rebinds the key; on a pad its button stands beside it (keyboard-only
+                // actions, like the handbrake, just show the key)
+                if (DeviceFamilies.IsGamepad(input.ActiveFamily) && input.HasGamepadBinding(row.Binding.Action)) {
                     key += "   " + PromptGlyphs.Key(input, row.Binding.Action);
                 }
                 row.KeyText.text = key;

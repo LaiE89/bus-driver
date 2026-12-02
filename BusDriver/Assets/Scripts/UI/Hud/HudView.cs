@@ -1,5 +1,6 @@
 using BusDriver.Gameplay.Bus;
 using BusDriver.Gameplay.Flow;
+using BusDriver.Gameplay.Input;
 using BusDriver.Gameplay.Player;
 using BusDriver.Gameplay.Route;
 using BusDriver.Gameplay.World;
@@ -96,8 +97,12 @@ namespace BusDriver.UI.Hud {
             leaveSeatKey = Key("LeaveSeat");
             doorsKey = Key("Doors");
             acceptRiderKey = Key("AcceptRider");
-            // Bottom-left reminder: handbrake and CCTV cycle (bindings follow rebinds)
-            controlsHint = PromptGlyphs.Lines(game.Input, $"{Key("Handbrake")}  Brake\n{Key("CycleCamera")}  Camera");
+            // Bottom-left reminder: brake and the held CCTV (bindings follow rebinds). A pad has no
+            // handbrake: its brake is the reverse trigger.
+            string brake = DeviceFamilies.IsGamepad(game.Input.ActiveFamily)
+                ? PromptGlyphs.Key(game.Input, game.Input.Actions.Throttle, "negative")
+                : Key("Handbrake");
+            controlsHint = PromptGlyphs.Lines(game.Input, $"{brake}  Brake\n{Key("CycleCamera")}  Hold for camera");
             if (controlsText != null) {
                 controlsText.text = controlsHint;
             }

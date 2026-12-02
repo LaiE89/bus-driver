@@ -33,6 +33,7 @@ namespace BusDriver.Gameplay.Player {
         [SerializeField] GameObject driverAvatar;
 
         GameServices game;
+        ShiftServices shift;
         int seatLocks;
 
         public PlayerMode Mode { get; private set; }
@@ -94,6 +95,7 @@ namespace BusDriver.Gameplay.Player {
         // ShiftContext, step 3 of the Init order (§4.5). The night starts in the driver's seat.
         public void Init(ShiftServices shift) {
             game = shift.Game;
+            this.shift = shift;
             SetMode(PlayerMode.Driving);
         }
 
@@ -180,13 +182,16 @@ namespace BusDriver.Gameplay.Player {
 
         // Somebody is standing on the step. The driver can wave them aboard, and cannot turn
         // them away. They hold the doors open until this is answered, so the bus can't pull away.
+        // With nobody there, the same button hurries along whatever a rider is saying.
         void HandleDoorDecision() {
-            Passenger atDoor = cabin != null ? cabin.PassengerAtDoor : null;
-            if (atDoor == null) {
+            if (!game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
                 return;
             }
-            if (game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
+            Passenger atDoor = cabin != null ? cabin.PassengerAtDoor : null;
+            if (atDoor != null) {
                 atDoor.AcceptAboard();
+            }else if (shift != null && shift.Dialogue != null) {
+                shift.Dialogue.Advance();
             }
         }
     }

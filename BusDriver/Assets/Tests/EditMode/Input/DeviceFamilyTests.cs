@@ -55,15 +55,17 @@ namespace BusDriver.Tests.EditMode.Input {
         public void PadPromptsUseButtonGlyphs() {
             InputService input = new InputService(copy, null);
             System.Predicate<string> all = name => true;
-            Assert.AreEqual("<sprite name=\"ps_cross\">", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.PlayStation, all));
-            Assert.AreEqual("<sprite name=\"ps_l2\"> <sprite name=\"ps_r2\"> <sprite name=\"ps_stick_l_v\">", input.GetPromptString(input.Actions.Throttle, DeviceFamily.PlayStation, all));
-            Assert.AreEqual("<sprite name=\"xb_x\">", input.GetPromptString(input.Actions.Doors, DeviceFamily.Xbox, all));
-            Assert.AreEqual("<sprite name=\"xb_rb\">", input.GetPromptString(input.Actions.AcceptRider, DeviceFamily.Gamepad, all));
+            Assert.AreEqual("<sprite name=\"ps_l1\">", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.PlayStation, all));
+            Assert.AreEqual("<sprite name=\"ps_l2\"> <sprite name=\"ps_r2\">", input.GetPromptString(input.Actions.Throttle, DeviceFamily.PlayStation, all));
+            Assert.AreEqual("<sprite name=\"ps_l2\">", input.GetPromptString(input.Actions.Throttle, DeviceFamily.PlayStation, all, "negative"));
+            Assert.AreEqual("<sprite name=\"xb_rb\">", input.GetPromptString(input.Actions.Doors, DeviceFamily.Xbox, all));
+            Assert.AreEqual("<sprite name=\"xb_a\">", input.GetPromptString(input.Actions.AcceptRider, DeviceFamily.Gamepad, all));
+            Assert.AreEqual("<sprite name=\"ps_circle\">", input.GetPromptString(input.Actions.Kick, DeviceFamily.PlayStation, all));
             // Keyboard stays text; so does an action with no button, and a glyph nobody drew is its name
             Assert.AreEqual("E", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.KeyboardMouse, all));
             Assert.AreEqual("F1", input.GetPromptString(input.Actions.DebugOverlay, DeviceFamily.PlayStation, all));
-            Assert.AreEqual("CROSS", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.PlayStation, name => false));
-            Assert.AreEqual("CROSS", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.PlayStation, null));
+            Assert.AreEqual("L1", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.PlayStation, name => false));
+            Assert.AreEqual("L1", input.GetPromptString(input.Actions.LeaveSeat, DeviceFamily.PlayStation, null));
         }
 
         // Every glyph the prompts can ask for has a source image and is in the asset TMP falls back to
