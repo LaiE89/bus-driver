@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BusDriver.Editor.Art;
 using UnityEditor;
 using UnityEngine;
 
@@ -95,6 +96,8 @@ namespace BusDriver.Editor.Builders {
                 if (spec.Transparent) {
                     ApplyGlass(mat);
                 }
+                // The textured world surfaces (grass, asphalt, rock, bark...) over the flat palette
+                WorldSurfaces.Apply(mat);
             }
             HullPhysics();
             AssetDatabase.SaveAssets();
