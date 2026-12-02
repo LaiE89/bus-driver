@@ -67,7 +67,7 @@ namespace BusDriver.UI.Hud {
                 director.OnStateChanged -= HandleState;
             }
             if (shift != null && shift.Game != null) {
-                shift.Game.Input.OnBindingsChanged -= RefreshSlots;
+                shift.Game.Input.OnBindingsChanged -= Refresh;
             }
         }
 
@@ -147,7 +147,7 @@ namespace BusDriver.UI.Hud {
                     text.Append(Key("Item" + (i + 1))).Append("   ").Append(name);
                 }
             }
-            slotsText.text = text.ToString();
+            slotsText.text = shift.Game != null ? PromptGlyphs.Lines(shift.Game.Input, text.ToString()) : text.ToString();
             slotsText.gameObject.SetActive(text.Length > 0);
         }
 
@@ -155,7 +155,7 @@ namespace BusDriver.UI.Hud {
             if (shift.Game == null) {
                 return "?";
             }
-            return shift.Game.Input.GetDisplayString(actionId).ToUpperInvariant();
+            return PromptGlyphs.Key(shift.Game.Input, actionId);
         }
 
         void ShowShop() {

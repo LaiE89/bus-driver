@@ -97,7 +97,7 @@ namespace BusDriver.UI.Hud {
             doorsKey = Key("Doors");
             acceptRiderKey = Key("AcceptRider");
             // Bottom-left reminder: handbrake and CCTV cycle (bindings follow rebinds)
-            controlsHint = $"{Key("Handbrake")}  Brake\n{Key("CycleCamera")}  Camera";
+            controlsHint = PromptGlyphs.Lines(game.Input, $"{Key("Handbrake")}  Brake\n{Key("CycleCamera")}  Camera");
             if (controlsText != null) {
                 controlsText.text = controlsHint;
             }
@@ -116,14 +116,14 @@ namespace BusDriver.UI.Hud {
         }
 
         string Key(string actionId) {
-            return game.Input.GetDisplayString(actionId).ToUpperInvariant();
+            return PromptGlyphs.Key(game.Input, actionId);
         }
 
         void Update() {
             if (bus == null) {
                 return;
             }
-            promptText.text = BuildPrompt();
+            promptText.text = PromptGlyphs.Lines(game.Input, BuildPrompt());
             statusText.text = BuildStatus();
             RefreshControlsVisibility();
             if (driverPanel.activeSelf) {
