@@ -43,18 +43,16 @@ namespace BusDriver.Gameplay.Passengers {
     // A RiderRecord for every rider of the night (§4.6): who is waiting, aboard, delivered, kicked
     // or lost. It sets the cabin's alighting rule: a non-monster rider gets off at their
     // destination (§2.4); monsters never get off by themselves (§2.9). It also applies the stop
-    // consequences of §2.4: a missed stop's waiting riders walk away (Lost), riders bound for it are
-    // retargeted to the next stop (fare refunded on delivery), and the end stop delivers every
+    // consequences of §2.4: a missed stop's waiting riders stay where they are, riders bound for it
+    // are retargeted to the next stop (fare refunded on delivery), and the end stop delivers every
     // non-monster rider aboard.
     public sealed class PassengerRegistry : MonoBehaviour {
         readonly List<RiderRecord> all = new List<RiderRecord>();
         readonly List<RiderRecord> aboard = new List<RiderRecord>();
         readonly Dictionary<Passenger, RiderRecord> byPassenger = new Dictionary<Passenger, RiderRecord>();
-        readonly List<Passenger> walkingAway = new List<Passenger>();
         readonly List<RiderRecord> delivering = new List<RiderRecord>();
         BusCabin cabin;
         RouteProgress progress;
-        RouteSceneRoot route;
 
         public IReadOnlyList<RiderRecord> All { get { return all; } }
         public IReadOnlyList<RiderRecord> Aboard { get { return aboard; } }
@@ -69,7 +67,6 @@ namespace BusDriver.Gameplay.Passengers {
             cabin.OnPassengerBoarded += HandleBoarded;
             cabin.OnPassengerKicked += HandleKicked;
             cabin.OnPassengerLeft += HandleLeft;
-            route = shift.Route;
             progress = shift.Progress;
             if (progress != null) {
                 progress.OnMissed += HandleMissed;
@@ -90,23 +87,9 @@ namespace BusDriver.Gameplay.Passengers {
             }
         }
 
-        // §2.4 Missed: no fare and no penalty for the riders left behind; the ones aboard who were
-        // going there ride on to the end stop instead
+        // §2.4 Missed: the people still at the kerb stay there. The ones aboard who were going
+        // there ride on to the next stop instead.
         void HandleMissed(StopRecord stop) {
-            BusStop busStop = route != null ? route.Stop(stop.StopId) : null;
-            if (busStop != null) {
-                walkingAway.Clear();
-                busStop.TakeAllWaiting(walkingAway);
-                for (int i = 0; i < walkingAway.Count; i++) {
-                    Passenger passenger = walkingAway[i];
-                    RiderRecord record = For(passenger);
-                    if (record != null && record.Status == RiderStatus.Waiting) {
-                        SetStatus(record, RiderStatus.Lost);
-                    }
-                    // Away from the road: the stop's +x points at the kerb
-                    passenger.WalkAway(busStop.transform.right);
-                }
-            }
             StopRecord next = progress != null ? NextDropOffAfter(stop) : null;
             if (next == null) {
                 return;

@@ -663,6 +663,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleHud",
+                    "type": "Button",
+                    "id": "c4e8a1b2-7d30-5f11-9a44-0e6b8c2d91f7",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -707,6 +716,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "ToggleArt",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "8a2f6c10-4b77-5d2e-91c3-6f0a1e9b44d2",
+                    "path": "<Keyboard>/f10",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleHud",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

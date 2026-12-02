@@ -224,7 +224,7 @@ namespace BusDriver.Gameplay.Input {
                 return false;
             }
             if (context == InputContext.Cinematic && !IsRebinding) {
-                return Actions.Pause.enabled && !Actions.DebugOverlay.enabled && !Actions.ToggleArt.enabled;
+                return Actions.Pause.enabled && !Actions.DebugOverlay.enabled && !Actions.ToggleArt.enabled && !Actions.ToggleHud.enabled;
             }
             return MapApplied(Actions.Global, context);
         }

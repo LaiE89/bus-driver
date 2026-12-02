@@ -17,7 +17,7 @@ namespace BusDriver.Gameplay.Input {
             "Driving/Doors", "Driving/LeaveSeat", "Driving/Item1", "Driving/Item2", "Driving/Item3", "Driving/ResetBus",
             "Driving/AcceptRider", "Driving/RefuseRider",
             "OnFoot/Move", "OnFoot/Look", "OnFoot/Interact", "OnFoot/Kick",
-            "Global/Pause", "Global/DebugOverlay", "Global/ToggleArt",
+            "Global/Pause", "Global/DebugOverlay", "Global/ToggleArt", "Global/ToggleHud",
             "UI/Navigate", "UI/Submit", "UI/Cancel", "UI/Point", "UI/Click", "UI/ScrollWheel",
         };
 
@@ -52,6 +52,7 @@ namespace BusDriver.Gameplay.Input {
         public readonly InputAction Pause;
         public readonly InputAction DebugOverlay;
         public readonly InputAction ToggleArt;
+        public readonly InputAction ToggleHud;
         // UI
         public readonly InputAction Navigate;
         public readonly InputAction Submit;
@@ -87,6 +88,7 @@ namespace BusDriver.Gameplay.Input {
             Pause = Resolve("Global/Pause");
             DebugOverlay = Resolve("Global/DebugOverlay");
             ToggleArt = Resolve("Global/ToggleArt");
+            ToggleHud = Resolve("Global/ToggleHud");
             Navigate = Resolve("UI/Navigate");
             Submit = Resolve("UI/Submit");
             Cancel = Resolve("UI/Cancel");

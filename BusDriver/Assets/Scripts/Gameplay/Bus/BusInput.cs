@@ -10,6 +10,8 @@ namespace BusDriver.Gameplay.Bus {
 
         // Something else (the smoke test, AutoPilot) calls bus.SetInput. Parking on disable still applies.
         public bool ExternalControl { get; set; }
+        // The dash notebook is open: hold the brake and ignore the wheel until it closes.
+        public bool Held { get; set; }
 
         GameServices game;
 
@@ -24,6 +26,12 @@ namespace BusDriver.Gameplay.Bus {
         // The Driving map is only live in the Driving context, so a paused game or a screen reads
         // as no input
         void Update() {
+            if (Held && !ExternalControl) {
+                if (bus != null) {
+                    bus.SetInput(0f, 0f, true);
+                }
+                return;
+            }
             if (ExternalControl || game == null) {
                 return;
             }

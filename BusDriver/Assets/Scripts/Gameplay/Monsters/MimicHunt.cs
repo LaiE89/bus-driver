@@ -82,6 +82,7 @@ namespace BusDriver.Gameplay.Monsters {
                 rushing = true;
                 stride = 0f;
                 brain.Reveal();
+                MimicMouthBlood.Apply(passenger, taken);
                 HoldSeat();
                 HoldMotion();
                 watch.Begin(shift, passenger, RushSpeed());
@@ -164,6 +165,7 @@ namespace BusDriver.Gameplay.Monsters {
             TakeLook(lookId);
             TakeSeat(seat);
             taken++;
+            MimicMouthBlood.Apply(passenger, taken);
             return true;
         }
 

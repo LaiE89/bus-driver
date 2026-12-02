@@ -1,5 +1,6 @@
 using BusDriver.Gameplay.Bus;
 using BusDriver.Gameplay.Flow;
+using BusDriver.UI.Screens;
 using BusDriver.Gameplay.Input;
 using BusDriver.Gameplay.Player;
 using BusDriver.Gameplay.Route;
@@ -32,6 +33,10 @@ namespace BusDriver.UI.Hud {
         CCTVSystem cctv;
         PlayerModeController mode;
         PlayerInteractor interactor;
+        DashNotebook notebook;
+        ItemHud items;
+        // F10 hides prompts, speed, gear and the item list. Stop requests stay.
+        bool showHints = true;
         // Cached until a rebind
         string interactKey = "";
         string kickKey = "";
@@ -54,11 +59,18 @@ namespace BusDriver.UI.Hud {
             mode.OnModeChanged += HandleModeChanged;
             RefreshControlsHint();
             RefreshPanels();
-            ItemHud items = GetComponent<ItemHud>();
+            items = GetComponent<ItemHud>();
             if (items == null) {
                 items = gameObject.AddComponent<ItemHud>();
             }
             items.Bind(shift, promptText);
+            items.HintsVisible = showHints;
+            notebook = shift.Notebook;
+            NotebookView pages = GetComponent<NotebookView>();
+            if (pages == null) {
+                pages = gameObject.AddComponent<NotebookView>();
+            }
+            pages.Bind(shift, promptText);
         }
 
         void OnDestroy() {
@@ -85,7 +97,7 @@ namespace BusDriver.UI.Hud {
             bool onFoot = mode.Mode == PlayerMode.OnFoot;
             driverPanel.SetActive(!cctv.IsViewingCCTV && !onFoot);
             onFootPanel.SetActive(onFoot);
-            RefreshControlsVisibility();
+            ApplyHints();
         }
 
         public void RefreshControlsHint() {
@@ -113,8 +125,8 @@ namespace BusDriver.UI.Hud {
             if (controlsText == null || mode == null) {
                 return;
             }
-            // Driving reminders only: hidden on foot and while paused
-            bool show = mode.Mode != PlayerMode.OnFoot && (game == null || !game.Pause.IsPaused);
+            // Driving reminders only: hidden on foot, while paused, and while F10 has put the hints away
+            bool show = showHints && mode.Mode != PlayerMode.OnFoot && (game == null || !game.Pause.IsPaused);
             if (controlsText.gameObject.activeSelf != show) {
                 controlsText.gameObject.SetActive(show);
             }
@@ -128,12 +140,35 @@ namespace BusDriver.UI.Hud {
             if (bus == null) {
                 return;
             }
-            promptText.text = PromptGlyphs.Lines(game.Input, BuildPrompt());
+            if (game != null && game.Input.Actions.ToggleHud.WasPressedThisFrame()) {
+                showHints = !showHints;
+                ApplyHints();
+            }
+            if (showHints && promptText != null) {
+                promptText.text = PromptGlyphs.Lines(game.Input, BuildPrompt());
+            }
             statusText.text = BuildStatus();
             RefreshControlsVisibility();
-            if (driverPanel.activeSelf) {
+            if (showHints && driverPanel.activeSelf) {
                 speedText.text = $"{Mathf.RoundToInt(bus.SpeedKmh)} km/h";
                 gearText.text = bus.IsParked ? "P" : GearLabel(bus.CurrentGear);
+            }
+        }
+
+        void ApplyHints() {
+            SetShown(promptText, showHints);
+            bool drivingReadout = showHints && driverPanel != null && driverPanel.activeSelf;
+            SetShown(speedText, drivingReadout);
+            SetShown(gearText, drivingReadout);
+            if (items != null) {
+                items.HintsVisible = showHints;
+            }
+            RefreshControlsVisibility();
+        }
+
+        static void SetShown(TMP_Text text, bool shown) {
+            if (text != null && text.gameObject.activeSelf != shown) {
+                text.gameObject.SetActive(shown);
             }
         }
 
@@ -155,6 +190,9 @@ namespace BusDriver.UI.Hud {
             if (game.Pause.IsPaused) {
                 return "";
             }
+            if (notebook != null && notebook.IsOpen) {
+                return $"{acceptRiderKey}   {UIText.NotebookClose}";
+            }
             if (mode.Mode == PlayerMode.OnFoot) {
                 string prompt = interactor != null ? interactor.CurrentPrompt : "";
                 if (prompt == "") {
@@ -173,8 +211,12 @@ namespace BusDriver.UI.Hud {
                 return $"{acceptRiderKey}   Let aboard";
             }
             string text = "";
+            if (notebook != null && notebook.LookedAt && (cabin == null || cabin.PassengerAtDoor == null)) {
+                text = $"{acceptRiderKey}   {UIText.NotebookRead}";
+            }
             if (mode.CanLeaveSeat) {
-                text = $"{leaveSeatKey}   Leave seat";
+                string seatLine = $"{leaveSeatKey}   Leave seat";
+                text = text == "" ? seatLine : text + "\n" + seatLine;
             }
             if (mode.CanUseDoors) {
                 string doorLine;

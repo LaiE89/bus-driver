@@ -65,6 +65,8 @@ namespace BusDriver.Gameplay.Player {
         internal float Pitch { get { return pitch; } }
 
         internal bool IsWatching { get { return watched != null; } }
+        // The dash notebook is open, so the mouse does not turn the head
+        public bool Held { get; set; }
         // The head has come round far enough that it is about to come into view
         internal bool AboutToSeeWatched { get; private set; }
 
@@ -121,7 +123,7 @@ namespace BusDriver.Gameplay.Player {
         }
 
         void Update() {
-            if (input == null || watched != null || (pause != null && pause.IsPaused) || (cctv != null && cctv.IsViewingCCTV) || ResultsUp() || ScareUp()) {
+            if (Held || input == null || watched != null || (pause != null && pause.IsPaused) || (cctv != null && cctv.IsViewingCCTV) || ResultsUp() || ScareUp()) {
                 return;
             }
             Vector2 look = InputService.ReadLook(input.Actions.DrivingLook);

@@ -46,6 +46,8 @@ namespace BusDriver.Gameplay.Flow {
         public CCTVSystem Cctv;
         public BusInput BusInput;
         public DriverLook DriverLook;
+        // The dash notebook opposite the fare box
+        public DashNotebook Notebook;
         public BusEngineSound EngineSound;
 
         public PlayerModeController Mode;

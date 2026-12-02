@@ -176,7 +176,17 @@ namespace BusDriver.Gameplay.Player {
             if (game == null || game.Pause.IsPaused || Mode != PlayerMode.Driving) {
                 return;
             }
-            HandleDoorDecision();
+            // Reading the notes does not stop the bus. The same button closes them, and that
+            // press must not also wave a rider aboard.
+            bool closedNotes = false;
+            if (shift != null && shift.Notebook != null && shift.Notebook.IsOpen
+                && game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
+                shift.Notebook.Close();
+                closedNotes = true;
+            }
+            if (!closedNotes) {
+                HandleDoorDecision();
+            }
             if (game.Input.Actions.LeaveSeat.WasPressedThisFrame()) {
                 TryLeaveSeat();
             }else if (game.Input.Actions.Doors.WasPressedThisFrame() && CanUseDoors) {
@@ -189,6 +199,9 @@ namespace BusDriver.Gameplay.Player {
         // With nobody there, the same button hurries along whatever a rider is saying.
         void HandleDoorDecision() {
             if (!game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
+                return;
+            }
+            if (shift != null && shift.Notebook != null && shift.Notebook.TryOpen()) {
                 return;
             }
             Passenger atDoor = cabin != null ? cabin.PassengerAtDoor : null;

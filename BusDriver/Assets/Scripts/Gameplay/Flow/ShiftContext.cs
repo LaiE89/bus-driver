@@ -160,7 +160,19 @@ namespace BusDriver.Gameplay.Flow {
             if (shift.Items != null) {
                 shift.Items.Init(shift);
             }
-            // 12–13. Hallucinations and journal/hints arrive with M5–M7
+            // The dash notebook. Its own object: this must not be added to the bus root, or
+            // placing it would move the bus.
+            Transform book = bus.transform.Find("DashNotebook");
+            GameObject bookObject = book != null ? book.gameObject : new GameObject("DashNotebook");
+            if (book == null) {
+                bookObject.transform.SetParent(bus.transform, false);
+            }
+            DashNotebook notebook = bookObject.GetComponent<DashNotebook>();
+            if (notebook == null) {
+                notebook = bookObject.AddComponent<DashNotebook>();
+            }
+            notebook.Init(shift);
+            // 12–13. Hallucinations and the monster journal stay later.
             // 14. ManifestSpawner, and the debug rider hook beside it
             shift.Manifest.Init(shift);
             if (shift.DebugRiders != null) {

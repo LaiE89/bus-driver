@@ -30,6 +30,16 @@ namespace BusDriver.UI.Hud {
         Button startButton;
         Sprite buttonSprite;
         bool shopOpen;
+        bool hintsVisible = true;
+
+        // F10 hides the carried-item lines. The depot shop stays, since that is how the night starts.
+        public bool HintsVisible {
+            get { return hintsVisible; }
+            set {
+                hintsVisible = value;
+                RefreshSlots();
+            }
+        }
 
         static readonly Color ScreenBackground = new Color(0f, 0f, 0f, 1f);
         static readonly Color RuleColor = new Color(0.92f, 0.92f, 0.9f, 0.18f);
@@ -148,7 +158,7 @@ namespace BusDriver.UI.Hud {
                 }
             }
             slotsText.text = shift.Game != null ? PromptGlyphs.Lines(shift.Game.Input, text.ToString()) : text.ToString();
-            slotsText.gameObject.SetActive(text.Length > 0);
+            slotsText.gameObject.SetActive(hintsVisible && text.Length > 0);
         }
 
         string Key(string actionId) {
