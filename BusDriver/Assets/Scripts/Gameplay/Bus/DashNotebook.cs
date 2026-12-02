@@ -22,6 +22,10 @@ namespace BusDriver.Gameplay.Bus {
         BoxCollider trigger;
         Material coverMaterial;
         Material pageMaterial;
+        // The window size the book was fitted to. A build's camera aspect is not the game view's
+        // until the player window exists, so the first fit is redone once that size is real.
+        int fittedWidth;
+        int fittedHeight;
 
         public void Init(ShiftServices services) {
             shift = services;
@@ -64,8 +68,25 @@ namespace BusDriver.Gameplay.Bus {
             }
         }
 
-        void Update() {
+        void LateUpdate() {
+            Refit();
             LookedAt = !IsOpen && CanSee();
+        }
+
+        // FitOnPane reads the camera frustum. In the editor that is already the game view. In a
+        // build the camera still has the default window until the real resolution is applied, and
+        // a fit made then does not sit on the pane the way it does in the editor.
+        void Refit() {
+            Camera cam = shift != null ? shift.DriverCamera : null;
+            if (cam == null || cam.pixelWidth <= 1 || cam.pixelHeight <= 1) {
+                return;
+            }
+            if (cam.pixelWidth == fittedWidth && cam.pixelHeight == fittedHeight) {
+                return;
+            }
+            Place();
+            fittedWidth = cam.pixelWidth;
+            fittedHeight = cam.pixelHeight;
         }
 
         // The seated interact button. True when this press opened the book, so the door does not
@@ -144,6 +165,7 @@ namespace BusDriver.Gameplay.Bus {
             Quaternion rot = Quaternion.LookRotation(bus.right, bus.up);
             Vector3 scale = Vector3.one;
             if (cam != null) {
+                cam.ResetAspect();
                 FitOnPane(cam, bus, ref world, ref rot, ref scale);
             }
             transform.SetParent(bus, false);
@@ -164,10 +186,10 @@ namespace BusDriver.Gameplay.Bus {
             Vector3 topRight;
             Vector3 bottomLeft;
             Vector3 bottomRight;
-            if (!OnPlane(cam, 0.221f, 0.428f, planePoint, inward, out topLeft)
-                || !OnPlane(cam, 0.281f, 0.495f, planePoint, inward, out topRight)
-                || !OnPlane(cam, 0.260f, 0.142f, planePoint, inward, out bottomLeft)
-                || !OnPlane(cam, 0.320f, 0.142f, planePoint, inward, out bottomRight)) {
+            if (!OnPlane(cam, 0.221f, 0.468f, planePoint, inward, out topLeft)
+                || !OnPlane(cam, 0.281f, 0.535f, planePoint, inward, out topRight)
+                || !OnPlane(cam, 0.260f, 0.182f, planePoint, inward, out bottomLeft)
+                || !OnPlane(cam, 0.320f, 0.182f, planePoint, inward, out bottomRight)) {
                 return;
             }
             Vector3 right = (topRight + bottomRight) * 0.5f - (topLeft + bottomLeft) * 0.5f;

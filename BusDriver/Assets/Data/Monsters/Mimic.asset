@@ -47,8 +47,8 @@ MonoBehaviour:
     - rid: 1543484118205726722
       type: {class: MimicCopyConfig, ns: BusDriver.Core.Data, asm: BusDriver.Core}
       data:
-        replaceIntervalSeconds: 20
-        threatAfterReplace: 20
+        replaceIntervalSeconds: 10
+        threatAfterReplace: 10
         replaceFlickerSeconds: 0.6
         flickerGapAtZero: 8
         flickerGapAtMax: 2

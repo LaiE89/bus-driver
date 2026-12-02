@@ -10,9 +10,7 @@ using BusDriver.Gameplay.Scares;
 using BusDriver.Gameplay.Shift;
 using BusDriver.Gameplay.World;
 using UnityEngine;
-#if UNITY_EDITOR || BUSDRIVER_DEV
 using UnityEngine.InputSystem;
-#endif
 
 namespace BusDriver.Gameplay.Sanity {
     // The night's sanity (§2.15, §4.6): value, drains, tiers. Hidden from the HUD; the F1 overlay
@@ -63,13 +61,11 @@ namespace BusDriver.Gameplay.Sanity {
             fx.Init(services, this);
 
             // Readout is registered first in ShiftContext.RegisterDebugSections; only cheats here
-#if UNITY_EDITOR || BUSDRIVER_DEV
             services.Debug.AddCheat(new DebugCheat("Sanity", "Sanity 100", () => Set(100f, SanityReason.Cheat)));
             services.Debug.AddCheat(new DebugCheat("Sanity", "Sanity 60", () => Set(60f, SanityReason.Cheat)));
             services.Debug.AddCheat(new DebugCheat("Sanity", "Sanity 40", () => Set(40f, SanityReason.Cheat)));
             services.Debug.AddCheat(new DebugCheat("Sanity", "Sanity 20", () => Set(20f, SanityReason.Cheat)));
             services.Debug.AddCheat(new DebugCheat("Sanity", "Sanity 5", () => Set(5f, SanityReason.Cheat)));
-#endif
             Log.Info(LogCat.Sanity, $"init at {Value:0.0} ({Tier})");
         }
 
@@ -114,9 +110,7 @@ namespace BusDriver.Gameplay.Sanity {
                 return;
             }
 
-#if UNITY_EDITOR || BUSDRIVER_DEV
             TickSanityKeys();
-#endif
 
             BalanceConfig balance = shift.Balance;
             float baseline = balance != null ? balance.sanityBaselinePerSecond : -0.3f;
@@ -142,8 +136,7 @@ namespace BusDriver.Gameplay.Sanity {
             CheckDepleted();
         }
 
-#if UNITY_EDITOR || BUSDRIVER_DEV
-        // Editor and development builds only. 75 is the calm tier, 50 starts the sounds, 25 starts the road pictures.
+        // 75 is the calm tier, 50 starts the sounds, 25 starts the road pictures.
         void TickSanityKeys() {
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null) {
@@ -157,7 +150,6 @@ namespace BusDriver.Gameplay.Sanity {
                 Set(25f, SanityReason.Cheat);
             }
         }
-#endif
 
         void HandleStatusChanged(RiderRecord record) {
             if (record == null || shift == null || shift.Balance == null) {

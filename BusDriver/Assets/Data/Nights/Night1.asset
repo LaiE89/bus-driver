@@ -32,7 +32,7 @@ MonoBehaviour:
     boardStopId: farm_gate
     destinationStopId: 
     decoy: 0
-    monsterId: guest
+    monsterId: mimic
   - lookId: look03
     boardStopId: gas_station
     destinationStopId: church
@@ -53,6 +53,11 @@ MonoBehaviour:
     destinationStopId: 
     decoy: 0
     monsterId: starer
+  - lookId: look08
+    boardStopId: farm_gate
+    destinationStopId: church
+    decoy: 0
+    monsterId: 
   riderCountMin: 5
   riderCountMax: 5
   decoyCount: 1

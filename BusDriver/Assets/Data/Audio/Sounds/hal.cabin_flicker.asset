@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: BusDriver.Core::BusDriver.Core.Data.SoundDefinition
   id: hal.cabin_flicker
   clips:
-  - {fileID: 8300000, guid: a7c31e90b4d64f2e8c5a1b6d9e0f3a21, type: 3}
+  - {fileID: 8300000, guid: 91280ff0b61575d45a6052d7eb5f780f, type: 3}
   volume: 0.6
   volumeJitter: 0
   pitch: 1

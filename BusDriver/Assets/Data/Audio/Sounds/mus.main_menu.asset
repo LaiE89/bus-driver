@@ -15,7 +15,7 @@ MonoBehaviour:
   id: mus.main_menu
   clips:
   - {fileID: 8300000, guid: 9ba5642e2d744c20820de36318990c6f, type: 3}
-  volume: 0.7
+  volume: 0.5
   volumeJitter: 0
   pitch: 1
   pitchJitter: 0

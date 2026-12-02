@@ -15,7 +15,7 @@ MonoBehaviour:
   id: mus.gameover_sting
   clips:
   - {fileID: 8300000, guid: 21343219bc0d4347a843350ff988d001, type: 3}
-  volume: 0.7
+  volume: 0.5
   volumeJitter: 0
   pitch: 1
   pitchJitter: 0
