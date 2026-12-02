@@ -30,6 +30,8 @@ MonoBehaviour:
     kind: 0
     seconds: 0
     resetThreat: 60
+  monsterScare: {fileID: 0}
+  killScare: {fileID: 0}
   bountyCents: 500
   ability:
     rid: 1543484118205726721
@@ -41,6 +43,8 @@ MonoBehaviour:
     - The longer you watch the road, the louder the whispers get.
     hint: Don't listen to it for too long.
     icon: {fileID: 0}
+  artView: {fileID: 2890678962446719264, guid: 7a0ae8b81c87b4a2b9c9098575a74765, type: 3}
+  scareHead: {fileID: 4553970501232097668, guid: d2874c666d20741c180004e4965027c0, type: 3}
   logicPrefab: {fileID: 518886888208414577, guid: 5fbb284c1b6a340bc91726f7c21a533e, type: 3}
   references:
     version: 2
@@ -59,4 +63,3 @@ MonoBehaviour:
         - 0.5
         - 1
         whisperVolumeLerpPerSecond: 0.12
-

@@ -130,8 +130,9 @@ namespace BusDriver.Gameplay.Audio {
             source.maxDistance = Mathf.Max(definition.minDistance, definition.maxDistance);
             source.rolloffMode = AudioRolloffMode.Linear;
             source.outputAudioMixerGroup = MixerGroupFor(definition.group);
-            // UI keeps playing under the pause screen (§4.11)
-            source.ignoreListenerPause = definition.group == AudioGroup.Ui;
+            // UI keeps playing under the pause screen (§4.11), and music under the end screens,
+            // which pause the listener to quiet the bus (the Game Over stinger)
+            source.ignoreListenerPause = definition.group == AudioGroup.Ui || definition.group == AudioGroup.Music;
             source.transform.position = positioned ? position : Vector3.zero;
 
             voice.HandleId = nextHandle++;

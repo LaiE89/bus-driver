@@ -17,6 +17,7 @@ namespace BusDriver.Core.Data {
         public const string PaxMutterLoop = "pax.mutter_loop";
         public const string MonTelegraphRumble = "mon.telegraph_rumble";
         public const string MonExpel = "mon.expel";
+        public const string MonKickoff = "mon.kickoff";
         public const string MonStarerSting = "mon.starer.sting";
         public const string MonStarerKill = "mon.starer.kill";
         public const string MonGazerSprint = "mon.gazer.sprint";
@@ -34,6 +35,7 @@ namespace BusDriver.Core.Data {
         public const string HalDoorChime = "hal.door_chime";
         public const string HalWindowKnock = "hal.window_knock";
         public const string HalStaticBurst = "hal.static_burst";
+        public const string HalCabinFlicker = "hal.cabin_flicker";
         public const string HalWhisperDriver = "hal.whisper_driver";
         public const string SanHeartbeatLoop = "san.heartbeat_loop";
         public const string DeathFallWind = "death.fall_wind";
@@ -44,21 +46,22 @@ namespace BusDriver.Core.Data {
         public const string UiMoneyDown = "ui.money_down";
         public const string UiTypeTick = "ui.type_tick";
         public const string MusGameoverSting = "mus.gameover_sting";
+        public const string MusMainMenu = "mus.main_menu";
 
         public static readonly string[] All = {
             BusEngineLoop, BusHandbrake, BusDoorOpen, BusDoorClose, BusFareTap, BusStopRequest, BusRumbleStrip,
             CctvSwitch,
             AmbWind, AmbTunnel, AmbLampBuzz,
             PaxMutterLoop,
-            MonTelegraphRumble, MonExpel, MonStarerSting, MonStarerKill,
+            MonTelegraphRumble, MonExpel, MonKickoff, MonStarerSting, MonStarerKill,
             MonGazerSprint, MonGazerKill, MonGuestTweak, MonGuestSprint, MonGuestKill,
             MonMimicTake, MonMimicSprint, MonMimicKill,
             MonWhisperLoop, MonWhisperFeedLoop,
             ScareStartleSting,
-            HalFootstepsBehind, HalDoorChime, HalWindowKnock, HalStaticBurst, HalWhisperDriver,
+            HalFootstepsBehind, HalDoorChime, HalWindowKnock, HalStaticBurst, HalCabinFlicker, HalWhisperDriver,
             SanHeartbeatLoop, DeathFallWind, DeathFallImpact, DeathBlackout,
             UiClick, UiMoneyUp, UiMoneyDown, UiTypeTick,
-            MusGameoverSting,
+            MusGameoverSting, MusMainMenu,
         };
     }
 }

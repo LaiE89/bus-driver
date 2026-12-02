@@ -10,8 +10,7 @@ namespace BusDriver.Gameplay.Debug {
         void Write(StringBuilder text);
     }
 
-    // One button on the F1 overlay. Cheats only do anything in development builds and the Editor:
-    // the overlay itself doesn't exist in a release build (DevBuild.Enabled).
+    // One button on the F1 overlay.
     public sealed class DebugCheat {
         public readonly string Group;
         public readonly string Label;
@@ -89,14 +88,9 @@ namespace BusDriver.Gameplay.Debug {
         }
     }
 
-    // Development builds and the Editor (§4.18). A release build compiles this to false, so the
-    // overlay removes itself and no cheat can run.
+    // The F1 overlay and the sanity keys stay in player builds, same as in the editor.
     public static class DevBuild {
-#if UNITY_EDITOR || BUSDRIVER_DEV
         public const bool Enabled = true;
-#else
-        public const bool Enabled = false;
-#endif
 
         // The same answer as a call, so a branch on it doesn't warn about unreachable code in
         // whichever kind of build makes it constant

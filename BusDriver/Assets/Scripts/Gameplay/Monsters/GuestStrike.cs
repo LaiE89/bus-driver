@@ -27,6 +27,7 @@ namespace BusDriver.Gameplay.Monsters {
         bool motionHeld;
         bool listening;
         float stride;
+        readonly RushWatch watch = new RushWatch();
         Transform tweakAnchor;
         float tweakUntil;
         float nextTweak = -1f;
@@ -58,6 +59,7 @@ namespace BusDriver.Gameplay.Monsters {
                 return;
             }
             if (!brain.IsActive || shift.Director == null || shift.Director.State != ShiftState.Driving) {
+                watch.End();
                 return;
             }
             if (passenger.WasKicked) {
@@ -68,7 +70,7 @@ namespace BusDriver.Gameplay.Monsters {
                 if (OnFoot() || passenger.State != PassengerState.Seated) {
                     return;
                 }
-                bool reached = AisleRush.Step(passenger, shift.Cabin, Speed(), Reach(), ref stride);
+                bool reached = AisleRush.Step(passenger, shift.Cabin, watch, Speed(), Reach(), ref stride);
                 MonsterSounds.PlayTravel(shift, SoundIds.MonGuestSprint, passenger.transform, ref stride);
                 if (reached) {
                     BeginKill(true);
@@ -103,8 +105,10 @@ namespace BusDriver.Gameplay.Monsters {
             ClearTweak();
             rushing = true;
             stride = 0f;
+            brain.Reveal();
             HoldSeat();
             HoldMotion();
+            watch.Begin(shift, passenger, Speed());
         }
 
         // A short jerk to one side, then back. The gap between jerks is several seconds.
@@ -195,6 +199,7 @@ namespace BusDriver.Gameplay.Monsters {
             }
             ReleaseSeat();
             ReleaseMotion();
+            watch.End();
         }
 
         bool AtLastStop() {
@@ -219,9 +224,12 @@ namespace BusDriver.Gameplay.Monsters {
                 rushing = false;
                 ReleaseSeat();
                 ReleaseMotion();
+                watch.End();
                 return;
             }
             striking = true;
+            brain.Reveal();
+            watch.End();
             StartCoroutine(PlayKill(shoulder));
         }
 

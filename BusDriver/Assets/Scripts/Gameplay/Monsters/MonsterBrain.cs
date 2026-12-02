@@ -53,6 +53,22 @@ namespace BusDriver.Gameplay.Monsters {
         // Its kill sequence is running (the telegraph, or the kill scare after it)
         public bool InKillSequence { get { return Kill != null && Kill.IsRunning; } }
 
+        // It has shown its true form, which it keeps from then on
+        public bool Revealed { get; private set; }
+
+        // It is attacking: the disguise drops (the human view is swapped for its true form)
+        public void Reveal() {
+            if (Revealed || shift == null || shift.Views == null) {
+                return;
+            }
+            Revealed = shift.Views.ShowTrueForm(passenger, definition);
+        }
+
+        // The Mimic put on somebody else's look
+        public void Disguise() {
+            Revealed = false;
+        }
+
         // It reached Lethal and the kill-sequence slot is its own. KillSequence (T-M4-07) takes it
         // from here; MonsterSystem frees the slot again when nothing does.
         public event Action<MonsterBrain> OnReachedLethal;
@@ -75,6 +91,7 @@ namespace BusDriver.Gameplay.Monsters {
             attention = services.Attention;
             passenger.SetSeatPreference(definition.seatZonePreference, definition.seatZoneFallback);
             passenger.Seated += HandleSeated;
+            passenger.Kicked += HandleKicked;
             meter.Init(this);
             meter.OnStageChanged += HandleStageChanged;
             system.Register(this);
@@ -110,6 +127,7 @@ namespace BusDriver.Gameplay.Monsters {
         void OnDestroy() {
             if (passenger != null) {
                 passenger.Seated -= HandleSeated;
+                passenger.Kicked -= HandleKicked;
             }
             if (meter != null) {
                 meter.OnStageChanged -= HandleStageChanged;
@@ -122,6 +140,11 @@ namespace BusDriver.Gameplay.Monsters {
         // No greybox monster refuses a kick (§2.13); the hook exists for future content
         public bool AllowKick(Passenger rider) {
             return true;
+        }
+
+        // Kicking a monster off gets its own sting (one of the mon.kickoff takes, picked at random)
+        void HandleKicked(Passenger rider) {
+            MonsterSounds.Play(shift, SoundIds.MonKickoff, null);
         }
 
         // §2.9 Grace: the meter only starts after the monster first sits down

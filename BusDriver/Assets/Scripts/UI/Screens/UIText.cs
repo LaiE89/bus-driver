@@ -82,6 +82,20 @@ namespace BusDriver.UI.Screens {
         public const string GpsNoSignal = "NO SIGNAL";
         public const string GpsEndOfLine = "END OF LINE";
 
+        // The side-window notebook. One plain fact per page.
+        public const string NotebookTitle = "NOTES";
+        public const string NotebookRead = "Read notes";
+        public const string NotebookClose = "Close";
+        public const string NotebookNext = "Next";
+        public static readonly string[] NotebookPages = {
+            "Bus Driver Notes",
+            "Pick up passengers and drop them off at their stops before the ETA.",
+            "Reach your nightly quota of fares to end your shift.",
+            "Check the cabin camera while you drive to spot anomalies.",
+            "Stop the bus and leave your seat to kick off anomalies.",
+            "Talking with passengers or drinking coffee can help stop the hallucinations."
+        };
+
         // Rebinding (§4.10)
         public const string PressAKey = "Press a key or mouse button for {0}. Esc cancels.";
         public const string AllControlsReset = "All controls reset";

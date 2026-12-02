@@ -41,6 +41,8 @@ namespace BusDriver.Gameplay.Scares {
             public int ActiveSteps;
             public readonly List<SoundHandle> Sounds = new List<SoundHandle>();
             public readonly List<GameObject> Heads = new List<GameObject>();
+            // Bodies put out of sight while their own face is on screen
+            public readonly List<Passenger> Hidden = new List<Passenger>();
             public readonly List<Passenger> Turned = new List<Passenger>();
             public bool ChangedView;
             public int ViewBefore;
@@ -63,6 +65,26 @@ namespace BusDriver.Gameplay.Scares {
 
         public bool IsPlaying { get { return playing.Count > 0; } }
         public int PlayingCount { get { return playing.Count; } }
+
+        // A jump-scare screen is up: a startle, monster or kill scare, or a full-screen picture
+        // (the road and window hallucinations set the overlay without a scare definition).
+        // Ambient rumbles do not count. Look reads the mouse device itself, so disabling the
+        // input map (LockInput) does not stop the camera.
+        public bool FreezesLook {
+            get {
+                ScareOverlayState overlay = Overlay;
+                if (overlay != null && (overlay.OverlayAlpha > 0.001f || overlay.HandsProgress > 0.001f)) {
+                    return true;
+                }
+                for (int i = 0; i < playing.Count; i++) {
+                    ScareDefinition definition = playing[i].Definition;
+                    if (definition != null && definition.tier != ScareTier.Ambient) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
         public ScareOverlayState Overlay { get { return shift != null ? shift.ScareOverlay : null; } }
         public bool Reduced {
             get { return shift != null && shift.Game.Settings.Current.scareIntensity == ScareIntensity.Reduced; }
@@ -224,6 +246,7 @@ namespace BusDriver.Gameplay.Scares {
             ScareOverlayState state = shift.ScareOverlay;
             instance.Overlay = true;
             state.Overlay = step.overlay != null ? (Texture)step.overlay : defaultOverlay;
+            state.OverlayColor = Color.white;
             state.OverlayScale = 1f;
             yield return Flash(step, value => state.OverlayAlpha = value);
             state.OverlayAlpha = 0f;
@@ -329,13 +352,22 @@ namespace BusDriver.Gameplay.Scares {
         // The head faces whichever camera is rendering; "lookAt" turns the driver's head to it
         IEnumerator ShowScareHead(Instance instance, ScareStep step) {
             Transform anchor = Anchor(instance, step);
-            if (anchor == null || scareHeadPrefab == null) {
+            // A monster with a face of its own shows that one
+            MonsterDefinition monster = instance.Context.Source != null ? instance.Context.Source.Definition : null;
+            GameObject prefab = monster != null && monster.scareHead != null ? monster.scareHead : scareHeadPrefab;
+            if (anchor == null || prefab == null) {
                 Log.Warn(LogCat.Scare, $"{instance.Definition.id}: no scare head or anchor '{step.anchor}'");
                 yield break;
             }
             // The prefab is already on the ScareFx layer, which collides with nothing (§4.16)
-            GameObject head = Instantiate(scareHeadPrefab, anchor.position, anchor.rotation, anchor);
+            GameObject head = Instantiate(prefab, anchor.position, anchor.rotation, anchor);
             instance.Heads.Add(head);
+            // Its own face replaces the body behind it, or there would be two of it in the shot
+            Passenger body = prefab != scareHeadPrefab ? instance.Context.Source.Passenger : null;
+            if (body != null) {
+                instance.Hidden.Add(body);
+                SetShown(body, false);
+            }
             Camera viewer = shift.Cctv != null ? shift.Cctv.ActiveCamera : null;
             if (viewer != null) {
                 Vector3 toViewer = viewer.transform.position - head.transform.position;
@@ -350,6 +382,20 @@ namespace BusDriver.Gameplay.Scares {
             if (head != null) {
                 instance.Heads.Remove(head);
                 Destroy(head);
+            }
+            ShowHidden(instance);
+        }
+
+        static void ShowHidden(Instance instance) {
+            for (int i = 0; i < instance.Hidden.Count; i++) {
+                SetShown(instance.Hidden[i], true);
+            }
+            instance.Hidden.Clear();
+        }
+
+        static void SetShown(Passenger rider, bool shown) {
+            if (rider != null && rider.View != null) {
+                rider.View.SetVisible(shown);
             }
         }
 
@@ -426,6 +472,7 @@ namespace BusDriver.Gameplay.Scares {
                 }
             }
             instance.Heads.Clear();
+            ShowHidden(instance);
             RestoreTurned(instance);
             if (shift.Shake != null) {
                 shift.Shake.SetShake(instance, 0f);

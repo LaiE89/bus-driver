@@ -153,6 +153,8 @@ namespace BusDriver.Editor.Builders {
                     }
                 }
                 Joints(route, path, side, runs, sideOpenings, sideRoot, meshFolder, result);
+                // The solid mountains behind the rock faces and over the tunnel (visual only)
+                MountainBuilder.Build(route, path, side, runs, sideOpenings, sideRoot, meshFolder, result);
             }
             return result;
         }

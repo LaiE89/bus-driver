@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using BusDriver.Core.Data;
 using BusDriver.Core.Util;
 using BusDriver.Gameplay.Flow;
+using BusDriver.Gameplay.Views;
 using BusDriver.UI.Screens;
 
 namespace BusDriver.UI.Menu {
@@ -36,6 +37,10 @@ namespace BusDriver.UI.Menu {
 
         // Controller-ready rule 4 (§4.10): something always has focus
         void Start() {
+            if (game != null) {
+                GameObject waiting = GameObject.Find("Waiting Figure");
+                DriverAppearance.DressMenuFigure(waiting, game.Config);
+            }
             if (EventSystem.current != null) {
                 EventSystem.current.SetSelectedGameObject(newRunButton.gameObject);
             }

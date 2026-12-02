@@ -7,8 +7,8 @@ using UnityEditor;
 using UnityEngine;
 
 namespace BusDriver.Tests.EditMode.Builders {
-    // T-M1-18: the F1 overlay and the cheats exist only where BUSDRIVER_DEV (or the Editor) is
-    // defined, so a release build must never get the define
+    // T-M1-18: the menu's release options still omit BUSDRIVER_DEV. The F1 overlay and the
+    // sanity keys are compiled into every player anyway, so a build matches the editor.
     public class BuildScriptsTests {
         static readonly string[] Scenes = { "Assets/Generated/Scenes/Menu.unity" };
 
@@ -27,28 +27,20 @@ namespace BusDriver.Tests.EditMode.Builders {
             CollectionAssert.Contains(options.extraScriptingDefines, BuildScripts.DevDefine);
         }
 
-        // The gate itself: DevBuild.Enabled is compiled from exactly these symbols, and the overlay
-        // removes itself when it's false
+        // F1 and the sanity keys are in the player, not compiled out behind BUSDRIVER_DEV
         [Test]
-        public void DevBuildGate_UsesTheDevDefine() {
+        public void DevKeys_StayInPlayerBuilds() {
             string registry = Source("DebugRegistry.cs");
-            StringAssert.Contains("#if UNITY_EDITOR || " + BuildScripts.DevDefine, registry);
-            string overlay = Source("DebugOverlay.cs");
-            StringAssert.Contains("if (!DevBuild.IsEnabled())", overlay);
-        }
-
-        // T-M4-10: the monster and death cheats don't compile into a release build at all
-        [Test]
-        public void DevCheats_OnlyCompileWithTheDevDefine() {
-            string cheats = Source("DevCheats.cs").Trim();
-            StringAssert.StartsWith("#if UNITY_EDITOR || " + BuildScripts.DevDefine, cheats);
-            StringAssert.EndsWith("#endif", cheats);
+            StringAssert.Contains("public const bool Enabled = true", registry);
+            Assert.IsFalse(registry.Contains("#if UNITY_EDITOR || " + BuildScripts.DevDefine));
+            string sanity = Source("SanitySystem.cs");
+            StringAssert.Contains("keyboard.f3Key", sanity);
+            StringAssert.Contains("keyboard.f4Key", sanity);
+            StringAssert.Contains("keyboard.f5Key", sanity);
+            Assert.IsFalse(sanity.Contains("#if UNITY_EDITOR || " + BuildScripts.DevDefine));
             string context = Source("ShiftContext.cs");
-            int call = context.IndexOf("DevCheats.Register", StringComparison.Ordinal);
-            Assert.Greater(call, 0, "ShiftContext registers the cheats");
-            int gate = context.LastIndexOf("#if UNITY_EDITOR || " + BuildScripts.DevDefine, call, StringComparison.Ordinal);
-            int end = context.LastIndexOf("#endif", call, StringComparison.Ordinal);
-            Assert.Greater(gate, end, "the call sits inside the dev gate");
+            StringAssert.Contains("DevCheats.Register", context);
+            Assert.IsFalse(context.Contains("#if UNITY_EDITOR || " + BuildScripts.DevDefine));
         }
 
         static string Source(string fileName) {

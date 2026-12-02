@@ -147,6 +147,13 @@ namespace BusDriver.Core.Data {
         [Header("Journal (§2.20)")]
         public MonsterJournal journal = new MonsterJournal();
 
+        [Header("Art (CharacterArtBuilder)")]
+        [Tooltip("The true form it takes when it attacks (a PassengerViewBase at its root). Until then it wears a "
+            + "human look. Empty = it stays human. Typed as a GameObject because Core can't see Gameplay's view types (§4.2).")]
+        public GameObject artView;
+        [Tooltip("Its face in its own scares (ShowScareHead), +Z facing the viewer. Empty = the shared scare head.")]
+        public GameObject scareHead;
+
         [Header("Generated")]
         [Tooltip("Generated/Prefabs/Monsters/Monster_<id>.prefab, written by PrefabBuilder")]
         public GameObject logicPrefab;

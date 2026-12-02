@@ -18,4 +18,4 @@ MonoBehaviour:
     headColor: {r: 0.55, g: 0.4, b: 0.3, a: 1}
     heightScale: 0.97
     accessory: 0
-  artView: {fileID: 0}
+  artView: {fileID: 2383303336649732782, guid: cf0a5a7c9a4f5490c97be1c6a818a67e, type: 3}

@@ -85,8 +85,8 @@ namespace BusDriver.Editor.Build {
             }
         }
 
-        // Development builds get the Development flag and BUSDRIVER_DEV, which keeps the F1 overlay and
-        // the cheats (§4.18); release builds get neither (BuildScriptsTests)
+        // Development builds get the Development flag and BUSDRIVER_DEV. The F1 overlay and the
+        // sanity keys do not depend on that define; they are in every player build.
         public static BuildPlayerOptions OptionsFor(BuildTarget target, string outputPath, string[] scenes, bool dev) {
             return new BuildPlayerOptions {
                 scenes = scenes,

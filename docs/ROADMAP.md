@@ -4185,6 +4185,7 @@ Update the status as tickets move: `Todo`, `Doing`, `Blocked (<reason>)` or `Don
 | `pax.mutter_loop` | Voice | 3D | ✓ | | `[muttering]` |
 | `mon.telegraph_rumble` | Scares | 2D | | | |
 | `mon.expel` | Scares | 3D | | | |
+| `mon.kickoff` | Scares | 2D | | `sfx_kickoff_01..03_nl.wav`, one at random. Plays when a monster is kicked off | |
 | `mon.starer.sting` / `mon.starer.kill` | Scares | 2D | | | |
 | `mon.whisper_loop` | Voice | 3D | ✓ | | `[whispering]` |
 | `mon.whisper_feed_loop` | Voice | 2D | ✓ | | |
@@ -4195,6 +4196,7 @@ Update the status as tickets move: `Todo`, `Doing`, `Blocked (<reason>)` or `Don
 | `hal.door_chime` | SfxCabin | 3D | | | `[door chime]` |
 | `hal.window_knock` | Scares | 3D | | | `[knock on the window]` |
 | `hal.static_burst` | SfxCabin | 2D | | | |
+| `hal.cabin_flicker` | SfxCabin | 2D | | Plays with each cabin-light flicker under sanity 75 | |
 | `hal.whisper_driver` | Voice | 2D | | A whispered line in the cabin | `[whisper] driver…` |
 | `san.heartbeat_loop` | Scares | 2D | ✓ | Plays while driving below sanity 25. Assign the clip; leave placeholder off | |
 | `death.fall_wind` | Scares | 2D | ✓ | | |
@@ -4202,7 +4204,8 @@ Update the status as tickets move: `Todo`, `Doing`, `Blocked (<reason>)` or `Don
 | `ui.click` | Ui | 2D | | `UI Click.wav` | |
 | `ui.money_up` / `ui.money_down` | Ui | 2D | | | |
 | `ui.type_tick` | Ui | 2D | | `Dialogue.wav` (intro-card typewriter) | |
-| `mus.gameover_sting` | Music | 2D | | | |
+| `mus.gameover_sting` | Music | 2D | ✓ | `sfx_deathstinger_lp.ogg`. Loops while the Game Over screen is up | |
+| `mus.main_menu` | Music | 2D | ✓ | `mus_main_menu_opt3_136bpm_lp.ogg`. The main menu theme (a `SceneAmbience` loop) | |
 
 ### A.4 Environment
 - **Road:** the road is **generated**. Deliver tiling materials instead of meshes:

@@ -52,9 +52,8 @@ namespace BusDriver.Editor.Builders {
             GameObject contextObject = new GameObject("Menu Context");
             MenuContext context = contextObject.AddComponent<MenuContext>();
             SceneAmbience ambience = contextObject.AddComponent<SceneAmbience>();
-            // No bed yet: amb.wind's clip is a broadband hiss that reads as static over a quiet
-            // menu. The menu stays on the UI sounds.
-            SetStringArray(ambience, "loops", new string[0]);
+            // The wind bed under the menu theme (mus_main_menu_opt3)
+            SetStringArray(ambience, "loops", new[] { SoundIds.AmbWind, SoundIds.MusMainMenu });
 
             BuildDiorama();
 

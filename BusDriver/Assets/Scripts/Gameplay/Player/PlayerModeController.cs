@@ -5,6 +5,7 @@ using BusDriver.Core.Util;
 using BusDriver.Gameplay.Bus;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Passengers;
+using BusDriver.Gameplay.Views;
 
 namespace BusDriver.Gameplay.Player {
     public enum PlayerMode { Driving, OnFoot }
@@ -33,6 +34,7 @@ namespace BusDriver.Gameplay.Player {
         [SerializeField] GameObject driverAvatar;
 
         GameServices game;
+        ShiftServices shift;
         int seatLocks;
 
         public PlayerMode Mode { get; private set; }
@@ -94,6 +96,10 @@ namespace BusDriver.Gameplay.Player {
         // ShiftContext, step 3 of the Init order (§4.5). The night starts in the driver's seat.
         public void Init(ShiftServices shift) {
             game = shift.Game;
+            this.shift = shift;
+            if (driverAvatar != null) {
+                DriverAppearance.DressDriver(driverAvatar.transform, game.Config, PassengerPose.Seated);
+            }
             SetMode(PlayerMode.Driving);
         }
 
@@ -170,7 +176,17 @@ namespace BusDriver.Gameplay.Player {
             if (game == null || game.Pause.IsPaused || Mode != PlayerMode.Driving) {
                 return;
             }
-            HandleDoorDecision();
+            // Reading the notes does not stop the bus. The same button closes them, and that
+            // press must not also wave a rider aboard.
+            bool closedNotes = false;
+            if (shift != null && shift.Notebook != null && shift.Notebook.IsOpen
+                && game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
+                shift.Notebook.Close();
+                closedNotes = true;
+            }
+            if (!closedNotes) {
+                HandleDoorDecision();
+            }
             if (game.Input.Actions.LeaveSeat.WasPressedThisFrame()) {
                 TryLeaveSeat();
             }else if (game.Input.Actions.Doors.WasPressedThisFrame() && CanUseDoors) {
@@ -180,13 +196,19 @@ namespace BusDriver.Gameplay.Player {
 
         // Somebody is standing on the step. The driver can wave them aboard, and cannot turn
         // them away. They hold the doors open until this is answered, so the bus can't pull away.
+        // With nobody there, the same button hurries along whatever a rider is saying.
         void HandleDoorDecision() {
-            Passenger atDoor = cabin != null ? cabin.PassengerAtDoor : null;
-            if (atDoor == null) {
+            if (!game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
                 return;
             }
-            if (game.Input.Actions.AcceptRider.WasPressedThisFrame()) {
+            if (shift != null && shift.Notebook != null && shift.Notebook.TryOpen()) {
+                return;
+            }
+            Passenger atDoor = cabin != null ? cabin.PassengerAtDoor : null;
+            if (atDoor != null) {
                 atDoor.AcceptAboard();
+            }else if (shift != null && shift.Dialogue != null) {
+                shift.Dialogue.Advance();
             }
         }
     }

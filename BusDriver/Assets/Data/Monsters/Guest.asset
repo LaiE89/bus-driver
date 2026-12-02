@@ -38,6 +38,8 @@ MonoBehaviour:
     - It never says which stop is theirs.
     hint: Don't talk to it. Don't carry it to the last stop.
     icon: {fileID: 0}
+  artView: {fileID: 0}
+  scareHead: {fileID: 9141866039183435587, guid: b990701fa2863400cb26760204ac6496, type: 3}
   logicPrefab: {fileID: 810000000000000102, guid: d44f1334e5f6708192a3b4c5d6e7f809, type: 3}
   references:
     version: 2

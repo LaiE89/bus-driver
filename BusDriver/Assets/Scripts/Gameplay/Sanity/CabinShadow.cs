@@ -4,6 +4,7 @@ using BusDriver.Gameplay.Death;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Player;
 using BusDriver.Gameplay.Shift;
+using BusDriver.Gameplay.Views;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -128,7 +129,8 @@ namespace BusDriver.Gameplay.Sanity {
         Vector3 PointOnAisle(float along) {
             Vector3 door = shift.Cabin.AisleAtDoorLocal;
             Vector3 point = new Vector3(door.x, 0f, door.z) + aisleAxis * along;
-            point.y = door.y + 1.05f + Mathf.Sin(Time.time * 1.4f) * 0.05f;
+            // The human view's root is its feet, so this is the aisle floor.
+            point.y = door.y;
             return point;
         }
 
@@ -176,10 +178,30 @@ namespace BusDriver.Gameplay.Sanity {
             figure = new GameObject("CabinShadow");
             figure.transform.SetParent(Space, false);
             Material mat = DarkMaterial();
-            AddPart(PrimitiveType.Capsule, Vector3.zero, new Vector3(0.5f, 0.7f, 0.34f), mat);
-            AddPart(PrimitiveType.Sphere, new Vector3(0f, 0.9f, 0f), new Vector3(0.34f, 0.38f, 0.34f), mat);
-            AddPart(PrimitiveType.Capsule, new Vector3(-0.34f, 0.1f, 0f), new Vector3(0.1f, 0.48f, 0.1f), mat);
-            AddPart(PrimitiveType.Capsule, new Vector3(0.34f, 0.1f, 0f), new Vector3(0.1f, 0.48f, 0.1f), mat);
+            GameObject human = DriverAppearance.HumanPrefab(shift.Game != null ? shift.Game.Config : null);
+            if (human == null) {
+                AddPart(PrimitiveType.Capsule, Vector3.zero, new Vector3(0.5f, 0.7f, 0.34f), mat);
+                AddPart(PrimitiveType.Sphere, new Vector3(0f, 0.9f, 0f), new Vector3(0.34f, 0.38f, 0.34f), mat);
+                AddPart(PrimitiveType.Capsule, new Vector3(-0.34f, 0.1f, 0f), new Vector3(0.1f, 0.48f, 0.1f), mat);
+                AddPart(PrimitiveType.Capsule, new Vector3(0.34f, 0.1f, 0f), new Vector3(0.1f, 0.48f, 0.1f), mat);
+                return;
+            }
+            GameObject body = Instantiate(human, figure.transform, false);
+            body.name = "Shadow";
+            AnimatedPassengerView view = body.GetComponent<AnimatedPassengerView>();
+            if (view != null) {
+                view.SetPose(PassengerPose.Standing);
+            }
+            Renderer[] renderers = body.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++) {
+                Material[] slots = renderers[i].sharedMaterials;
+                for (int s = 0; s < slots.Length; s++) {
+                    slots[s] = mat;
+                }
+                renderers[i].sharedMaterials = slots;
+                renderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                renderers[i].receiveShadows = false;
+            }
         }
 
         void AddPart(PrimitiveType type, Vector3 localPos, Vector3 scale, Material mat) {

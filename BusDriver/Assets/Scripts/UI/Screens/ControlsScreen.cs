@@ -10,6 +10,7 @@ using BusDriver.Gameplay.Audio;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Input;
 using BusDriver.UI.Menu;
+using BusDriver.UI.Hud;
 using BusDriver.UI.Theme;
 
 namespace BusDriver.UI.Screens {
@@ -140,7 +141,13 @@ namespace BusDriver.UI.Screens {
             ApplyDeviceHint();
             for (int i = 0; i < rows.Count; i++) {
                 Row row = rows[i];
-                row.KeyText.text = input.GetBindingDisplayString(row.Binding.Action, row.Binding.BindingIndex).ToUpperInvariant();
+                string key = input.GetBindingDisplayString(row.Binding.Action, row.Binding.BindingIndex).ToUpperInvariant();
+                // The row rebinds the key; on a pad its button stands beside it (keyboard-only
+                // actions, like the handbrake, just show the key)
+                if (DeviceFamilies.IsGamepad(input.ActiveFamily) && input.HasGamepadBinding(row.Binding.Action)) {
+                    key += "   " + PromptGlyphs.Key(input, row.Binding.Action);
+                }
+                row.KeyText.text = key;
             }
         }
 

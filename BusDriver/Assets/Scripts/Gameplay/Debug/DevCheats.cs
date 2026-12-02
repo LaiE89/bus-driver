@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || BUSDRIVER_DEV
 using System.Collections.Generic;
 using BusDriver.Core.Data;
 using BusDriver.Core.Util;
@@ -11,8 +10,7 @@ using BusDriver.Gameplay.Passengers;
 namespace BusDriver.Gameplay.Debug {
     // The monster and death cheats of the F1 overlay (§4.18, T-M4-10): spawn a monster seated, set
     // every monster's threat, force the most threatening one to Lethal, god mode, kill me by cause,
-    // and win the night. The whole file only compiles in the Editor and development builds, so a
-    // release build has none of it (BuildScriptsTests checks the gate).
+    // and win the night. They stay available in a player build, same as in the editor.
     public static class DevCheats {
         const string Monsters = "Monsters";
         const string Death = "Death";
@@ -115,4 +113,3 @@ namespace BusDriver.Gameplay.Debug {
         }
     }
 }
-#endif

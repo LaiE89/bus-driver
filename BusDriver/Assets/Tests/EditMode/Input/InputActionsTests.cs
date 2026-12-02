@@ -20,13 +20,14 @@ namespace BusDriver.Tests.EditMode.Input {
             "Driving/Doors", "Driving/LeaveSeat", "Driving/Item1", "Driving/Item2", "Driving/Item3", "Driving/ResetBus",
             "Driving/AcceptRider", "Driving/RefuseRider",
             "OnFoot/Move", "OnFoot/Look", "OnFoot/Interact", "OnFoot/Kick",
-            "Global/Pause", "Global/DebugOverlay", "Global/ToggleArt",
+            "Global/Pause", "Global/DebugOverlay", "Global/ToggleArt", "Global/ToggleHud",
             "UI/Navigate", "UI/Submit", "UI/Cancel", "UI/Point", "UI/Click", "UI/ScrollWheel",
         };
 
         // Development-only actions have no pad binding in the §4.10 table; the pointer actions are
         // mouse by nature (a pad drives UI with Navigate/Submit/Cancel)
-        static readonly string[] NoPadBinding = { "Global/DebugOverlay", "Global/ToggleArt", "UI/Point", "UI/Click", "UI/ScrollWheel" };
+        // A pad brakes on L2 and can't turn a rider away, so the handbrake and refuse are keyboard-only
+        static readonly string[] NoPadBinding = { "Global/DebugOverlay", "Global/ToggleArt", "Global/ToggleHud", "UI/Point", "UI/Click", "UI/ScrollWheel", "Driving/Handbrake", "Driving/RefuseRider" };
 
         // Both mean "back" on Esc; ScreenRouter handles them as one press (D57)
         static readonly string[][] AllowedSharedKeys = { new[] { "UI/Cancel", "Global/Pause" } };

@@ -40,8 +40,9 @@ namespace BusDriver.Gameplay.Input {
         const float DefaultLookProduct = 60f * 0.02f;
 
         static bool deviceHooked;
-        static string activeGroup = KeyboardMouseGroup;
-        string shownGroup = KeyboardMouseGroup;
+        // What the player last touched, and what the prompts on screen were built for
+        static DeviceFamily activeFamily = DeviceFamily.KeyboardMouse;
+        DeviceFamily shownFamily = DeviceFamily.KeyboardMouse;
 
         // Mouse axes and position can never be bound (D48); mouse buttons can
         static readonly string[] UnbindablePaths = { "<Mouse>/delta", "<Mouse>/position", "<Mouse>/scroll", "<Pointer>/delta", "<Pointer>/position" };
@@ -184,8 +185,8 @@ namespace BusDriver.Gameplay.Input {
             if (!IsApplied()) {
                 ApplyContext();
             }
-            if (shownGroup != activeGroup) {
-                shownGroup = activeGroup;
+            if (shownFamily != activeFamily) {
+                shownFamily = activeFamily;
                 RaiseBindingsChanged();
             }
         }
@@ -223,7 +224,7 @@ namespace BusDriver.Gameplay.Input {
                 return false;
             }
             if (context == InputContext.Cinematic && !IsRebinding) {
-                return Actions.Pause.enabled && !Actions.DebugOverlay.enabled && !Actions.ToggleArt.enabled;
+                return Actions.Pause.enabled && !Actions.DebugOverlay.enabled && !Actions.ToggleArt.enabled && !Actions.ToggleHud.enabled;
             }
             return MapApplied(Actions.Global, context);
         }
@@ -277,11 +278,74 @@ namespace BusDriver.Gameplay.Input {
         }
 
         public string GetDisplayString(InputAction action) {
-            string text = action.GetBindingDisplayString(InputBinding.MaskByGroup(activeGroup));
-            if (string.IsNullOrEmpty(text) && activeGroup != KeyboardMouseGroup) {
+            bool pad = DeviceFamilies.IsGamepad(activeFamily);
+            string text = action.GetBindingDisplayString(InputBinding.MaskByGroup(pad ? GamepadGroup : KeyboardMouseGroup));
+            if (string.IsNullOrEmpty(text) && pad) {
                 text = action.GetBindingDisplayString(InputBinding.MaskByGroup(KeyboardMouseGroup));
             }
             return text;
+        }
+
+        public DeviceFamily ActiveFamily { get { return activeFamily; } }
+
+        // Tests; in the game the family follows the device in use
+        internal void SetFamily(DeviceFamily family) {
+            activeFamily = family;
+            Tick();
+        }
+
+        // A prompt's key, as TMP rich text (§4.13): on a pad, each button as a
+        // <sprite name="ps_cross"> glyph, side by side ("L2 R2" for Throttle); on keyboard/mouse, or
+        // for a button hasGlyph doesn't know (null = none), its upper-case name
+        public string GetPromptString(string actionId, Predicate<string> hasGlyph) {
+            InputAction action = Actions.Find(actionId);
+            if (action == null) {
+                Log.Warn(LogCat.Input, "no input action " + actionId);
+                return "?";
+            }
+            return GetPromptString(action, activeFamily, hasGlyph);
+        }
+
+        public string GetPromptString(InputAction action, DeviceFamily family, Predicate<string> hasGlyph) {
+            return GetPromptString(action, family, hasGlyph, null);
+        }
+
+        // compositePart picks one end of an axis ("negative" = L2 for Throttle); null takes every button
+        public string GetPromptString(InputAction action, DeviceFamily family, Predicate<string> hasGlyph, string compositePart) {
+            List<string> parts = new List<string>();
+            for (int b = 0; DeviceFamilies.IsGamepad(family) && b < action.bindings.Count; b++) {
+                InputBinding binding = action.bindings[b];
+                if (binding.isComposite || !InGroup(binding, GamepadGroup)) {
+                    continue;
+                }
+                if (compositePart != null && !(binding.isPartOfComposite && binding.name == compositePart)) {
+                    continue;
+                }
+                string glyph = DeviceFamilies.GamepadGlyphName(binding.effectivePath, family);
+                string part;
+                if (glyph != null && hasGlyph != null && hasGlyph(glyph)) {
+                    part = "<sprite name=\"" + glyph + "\">";
+                }else {
+                    string name = DeviceFamilies.GamepadControlName(binding.effectivePath, family);
+                    part = (name ?? action.GetBindingDisplayString(b)).ToUpperInvariant();
+                }
+                if (part != "" && !parts.Contains(part)) {
+                    parts.Add(part);
+                }
+            }
+            if (parts.Count > 0) {
+                return string.Join(" ", parts);
+            }
+            return action.GetBindingDisplayString(InputBinding.MaskByGroup(KeyboardMouseGroup)).ToUpperInvariant();
+        }
+
+        public bool HasGamepadBinding(InputAction action) {
+            for (int b = 0; b < action.bindings.Count; b++) {
+                if (!action.bindings[b].isComposite && InGroup(action.bindings[b], GamepadGroup)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Mouse delta stays in pixels. A stick bound to the same action is only −1..1, and scaling
@@ -333,32 +397,21 @@ namespace BusDriver.Gameplay.Input {
             if (control == null) {
                 return;
             }
-            string next = GroupFor(control);
-            if (next == null || next == activeGroup) {
-                return;
+            if (IsDeliberate(control)) {
+                activeFamily = DeviceFamilies.Of(control.device);
             }
-            activeGroup = next;
         }
 
         // A resting stick or a one-pixel mouse twitch must not flip the prompts.
-        static string GroupFor(InputControl control) {
+        static bool IsDeliberate(InputControl control) {
             InputControl<Vector2> axis = control as InputControl<Vector2>;
             if (control.device is Gamepad) {
-                if (axis != null && axis.ReadValue().sqrMagnitude < 0.04f) {
-                    return null;
-                }
-                return GamepadGroup;
-            }
-            if (control.device is Keyboard) {
-                return KeyboardMouseGroup;
+                return axis == null || axis.ReadValue().sqrMagnitude >= 0.04f;
             }
             if (control.device is Mouse) {
-                if (axis != null && axis.ReadValue().sqrMagnitude < 4f) {
-                    return null;
-                }
-                return KeyboardMouseGroup;
+                return axis == null || axis.ReadValue().sqrMagnitude >= 4f;
             }
-            return null;
+            return control.device is Keyboard;
         }
 
         public string GetBindingDisplayString(InputAction action, int bindingIndex) {
@@ -401,7 +454,7 @@ namespace BusDriver.Gameplay.Input {
 
         static string DisplayLabel(string actionName) {
             switch (actionName) {
-                case "CycleCamera": return "Camera";
+                case "CycleCamera": return "Camera (hold)";
                 case "LeaveSeat": return "Leave seat";
                 case "Kick": return "Reject";
                 default: return actionName;

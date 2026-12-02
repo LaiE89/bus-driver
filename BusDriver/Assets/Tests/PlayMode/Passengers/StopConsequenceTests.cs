@@ -28,8 +28,8 @@ namespace BusDriver.Tests.PlayMode.Passengers {
         }
 
         // Serve farm_gate (look01 → campground), then drive straight to the church: gas_station and
-        // campground are missed. Waiting riders walk away. look01 is carried to the church and
-        // steps off there without paying, because the fare is only taken at the stop they asked for.
+        // campground are missed. Waiting riders stay at the kerb. look01 is carried to the church
+        // and steps off there without paying, because the fare is only taken at the stop they asked for.
         [UnityTest, Timeout(900000)]
         public IEnumerator MissedStop_RidersLostAndCarried() {
             GameServices game = FlowTestUtil.Reboot(saveRoot).Services;
@@ -52,18 +52,21 @@ namespace BusDriver.Tests.PlayMode.Passengers {
 
             shift.AutoPilot.StopAt("church");
             yield return FlowTestUtil.WaitFor(() => progress.Find("gas_station").State == StopState.Missed, 240f, "gas_station missed");
-            Assert.AreEqual(RiderStatus.Lost, look03.Status, "a missed stop's riders walk away");
-            Assert.AreEqual(RiderStatus.Lost, look04.Status);
-            Assert.AreEqual(0, night.Route.Stop("gas_station").WaitingCount);
+            Assert.AreEqual(RiderStatus.Waiting, look03.Status, "a missed stop's riders stay at the kerb");
+            Assert.AreEqual(RiderStatus.Waiting, look04.Status);
+            Assert.AreEqual(3, night.Route.Stop("gas_station").WaitingCount);
+            Assert.IsNotNull(look03.Passenger);
+            Assert.IsNotNull(look04.Passenger);
             Assert.AreEqual("campground", look01.DestinationStopId, "look01 is still going to campground");
 
             yield return FlowTestUtil.WaitFor(() => progress.Find("campground").State == StopState.Missed, 240f, "campground missed");
-            Assert.AreEqual(RiderStatus.Lost, look05.Status);
+            Assert.AreEqual(RiderStatus.Waiting, look05.Status);
+            Assert.IsNotNull(look05.Passenger);
             Assert.AreEqual("church", look01.DestinationStopId, "a rider whose stop was missed gets off at the next stop");
             Assert.IsTrue(look01.Retargeted);
             Assert.IsFalse(look02.Retargeted);
-            // Walked off and despawned
-            yield return FlowTestUtil.WaitFor(() => look03.Passenger == null && look04.Passenger == null, 60f, "the gas_station riders despawning");
+            Assert.IsNotNull(look03.Passenger, "the gas_station riders are still at the stop");
+            Assert.IsNotNull(look04.Passenger);
 
             yield return NightDrive.ArriveAt(night, "church");
             Assert.IsTrue(shift.Doors.TryOpen(), "the doors wouldn't open at the church");

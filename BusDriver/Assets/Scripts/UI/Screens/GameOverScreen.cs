@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BusDriver.Core.Data;
 using BusDriver.Core.Save;
 using BusDriver.Core.Util;
+using BusDriver.Gameplay.Audio;
 using BusDriver.Gameplay.Death;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Passengers;
@@ -24,6 +25,8 @@ namespace BusDriver.UI.Screens {
 
         GameServices game;
         ShiftServices shift;
+        // The death stinger loops for as long as the screen is up; the next scene load stops it too
+        SoundHandle stinger = SoundHandle.None;
 
         public string CauseText { get { return causeText != null ? causeText.text : ""; } }
         public string HintText { get { return hintText != null ? hintText.text : ""; } }
@@ -49,6 +52,7 @@ namespace BusDriver.UI.Screens {
         }
 
         void OnDestroy() {
+            StopStinger();
             if (shift != null) {
                 shift.Director.OnStateChanged -= HandleStateChanged;
             }
@@ -61,8 +65,16 @@ namespace BusDriver.UI.Screens {
             Show(shift.Death.Report);
             router.Push(this);
             if (game != null) {
-                game.Audio.Play(SoundIds.MusGameoverSting);
+                StopStinger();
+                stinger = game.Audio.Play(SoundIds.MusGameoverSting);
             }
+        }
+
+        void StopStinger() {
+            if (game != null && game.Audio != null) {
+                game.Audio.Stop(stinger);
+            }
+            stinger = SoundHandle.None;
         }
 
         public void NewRun() {
