@@ -5,6 +5,7 @@ using BusDriver.Core.Util;
 using BusDriver.Gameplay.Bus;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Passengers;
+using BusDriver.Gameplay.Views;
 
 namespace BusDriver.Gameplay.Player {
     public enum PlayerMode { Driving, OnFoot }
@@ -96,6 +97,9 @@ namespace BusDriver.Gameplay.Player {
         public void Init(ShiftServices shift) {
             game = shift.Game;
             this.shift = shift;
+            if (driverAvatar != null) {
+                DriverAppearance.DressDriver(driverAvatar.transform, game.Config, PassengerPose.Seated);
+            }
             SetMode(PlayerMode.Driving);
         }
 

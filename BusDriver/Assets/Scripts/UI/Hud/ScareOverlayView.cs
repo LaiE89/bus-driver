@@ -40,8 +40,10 @@ namespace BusDriver.UI.Hud {
                 float scale = overlay.enabled && state != null ? Mathf.Max(1f, state.OverlayScale) : 1f;
                 overlay.rectTransform.localScale = new Vector3(scale, scale, 1f);
                 if (overlay.enabled) {
-                    overlay.texture = state.Overlay;
-                    overlay.color = new Color(1f, 1f, 1f, overlayAlpha);
+                    overlay.texture = state.Overlay != null ? state.Overlay : Texture2D.whiteTexture;
+                    Color tint = state.OverlayColor;
+                    tint.a = overlayAlpha;
+                    overlay.color = tint;
                 }
             }
             if (staticNoise != null) {

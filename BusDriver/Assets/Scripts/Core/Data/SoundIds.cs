@@ -35,6 +35,7 @@ namespace BusDriver.Core.Data {
         public const string HalDoorChime = "hal.door_chime";
         public const string HalWindowKnock = "hal.window_knock";
         public const string HalStaticBurst = "hal.static_burst";
+        public const string HalCabinFlicker = "hal.cabin_flicker";
         public const string HalWhisperDriver = "hal.whisper_driver";
         public const string SanHeartbeatLoop = "san.heartbeat_loop";
         public const string DeathFallWind = "death.fall_wind";
@@ -57,7 +58,7 @@ namespace BusDriver.Core.Data {
             MonMimicTake, MonMimicSprint, MonMimicKill,
             MonWhisperLoop, MonWhisperFeedLoop,
             ScareStartleSting,
-            HalFootstepsBehind, HalDoorChime, HalWindowKnock, HalStaticBurst, HalWhisperDriver,
+            HalFootstepsBehind, HalDoorChime, HalWindowKnock, HalStaticBurst, HalCabinFlicker, HalWhisperDriver,
             SanHeartbeatLoop, DeathFallWind, DeathFallImpact, DeathBlackout,
             UiClick, UiMoneyUp, UiMoneyDown, UiTypeTick,
             MusGameoverSting, MusMainMenu,

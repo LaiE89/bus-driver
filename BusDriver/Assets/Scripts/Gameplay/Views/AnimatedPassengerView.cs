@@ -120,6 +120,17 @@ namespace BusDriver.Gameplay.Views {
         float deathStart = -1f;
         float idlePhase;
         bool tinted;
+        // The driver's seated body: hands reach a wheel in front of the chest
+        bool driving;
+        Transform forearmLeft;
+        Transform forearmRight;
+        Transform handLeft;
+        Transform handRight;
+        Quaternion handLeftRest;
+        Quaternion handRightRest;
+        Transform[] driveTwists = new Transform[0];
+        Quaternion[] driveTwistRest = new Quaternion[0];
+        Transform steeringGrip;
         RendererFlicker flicker;
 
         public override Transform Head { get { return head; } }
@@ -128,6 +139,52 @@ namespace BusDriver.Gameplay.Views {
         public HumanOutfits Wardrobe { get { return outfits; } }
         public bool IsSprinting { get { return state == SprintHash; } }
         public Outfit Outfit { get; private set; }
+
+        // Seated at the wheel. LateUpdate puts each hand out on a wheel in front of the chest.
+        // The wrist keeps its rest pose so the seated clip does not leave the hands folded in.
+        public void HoldWheel() {
+            driving = true;
+            if (forearmLeft == null) {
+                forearmLeft = FindBone("forearm_L");
+                forearmRight = FindBone("forearm_R");
+                handLeft = FindBone("hand_L");
+                handRight = FindBone("hand_R");
+                if (handLeft != null) {
+                    handLeftRest = handLeft.localRotation;
+                }
+                if (handRight != null) {
+                    handRightRest = handRight.localRotation;
+                }
+                CacheTwists();
+            }
+        }
+
+        // The seated clip bends the twist bones into the lap. Keep their rest so the arm mesh follows the wheel pose.
+        void CacheTwists() {
+            string[] names = { "upper_arm_L_001", "upper_arm_R_001", "forearm_L_001", "forearm_R_001" };
+            var found = new System.Collections.Generic.List<Transform>();
+            var rest = new System.Collections.Generic.List<Quaternion>();
+            for (int i = 0; i < names.Length; i++) {
+                Transform bone = FindBone(names[i]);
+                if (bone == null) {
+                    continue;
+                }
+                found.Add(bone);
+                rest.Add(bone.localRotation);
+            }
+            driveTwists = found.ToArray();
+            driveTwistRest = rest.ToArray();
+        }
+
+        Transform FindBone(string boneName) {
+            Transform[] bones = GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < bones.Length; i++) {
+                if (bones[i].name == boneName) {
+                    return bones[i];
+                }
+            }
+            return null;
+        }
 
         void Awake() {
             block = new MaterialPropertyBlock();
@@ -311,6 +368,12 @@ namespace BusDriver.Gameplay.Views {
                 bool idle = (state == StandHash || state == SeatedHash) && Time.time >= fadeUntil && !animator.IsInTransition(0);
                 animator.speed = idle ? 1f - Tell(TellId.Stillness) : 1f;
                 animator.SetFloat(WalkRateHash, walkClipSpeed > 0.01f ? Mathf.Max(0.2f, locomotion / walkClipSpeed) : 1f);
+                // The seated idle sways and looks around. A driver holds one still frame.
+                if (driving && idle && state == SeatedHash && animator.isActiveAndEnabled) {
+                    animator.speed = 0f;
+                    animator.Play(SeatedHash, 0, 0f);
+                    animator.Update(0f);
+                }
             }
         }
 
@@ -355,6 +418,7 @@ namespace BusDriver.Gameplay.Views {
             ApplyBody(now);
             UpdateSpine();
             UpdateArms();
+            UpdateDrive();
             UpdateHead(Time.deltaTime, now);
             UpdateProps(now);
             UpdateTint();
@@ -414,6 +478,126 @@ namespace BusDriver.Gameplay.Views {
             if (armRight != null) {
                 Turn(armRight, Quaternion.Euler(pitch, 0f, 0f));
             }
+        }
+
+        // Both hands on the bus's steering-wheel grip, left and right of the rim.
+        void UpdateDrive() {
+            if (!driving || armLeft == null || armRight == null || handLeft == null || handRight == null) {
+                return;
+            }
+            Vector3 left;
+            Vector3 right;
+            if (!WheelGrips(out left, out right)) {
+                return;
+            }
+            PutHand(armLeft, forearmLeft, handLeft, handLeftRest, left, -1f);
+            PutHand(armRight, forearmRight, handRight, handRightRest, right, 1f);
+            for (int i = 0; i < driveTwists.Length; i++) {
+                Transform twist = driveTwists[i];
+                if (twist == null || handLeft.IsChildOf(twist) || handRight.IsChildOf(twist)) {
+                    continue;
+                }
+                twist.localRotation = driveTwistRest[i];
+            }
+        }
+
+        // The art wheel (SM_SteeringWheel_Grip). False until the bus model is in the scene.
+        bool WheelGrips(out Vector3 left, out Vector3 right) {
+            left = right = Vector3.zero;
+            if (steeringGrip == null) {
+                steeringGrip = FindNamed(transform.root, "SM_SteeringWheel_Grip");
+                if (steeringGrip == null) {
+                    steeringGrip = FindNamed(transform.root, "Steeringwheel_GRP");
+                }
+            }
+            if (steeringGrip == null) {
+                return false;
+            }
+            Renderer rim = steeringGrip.GetComponent<Renderer>();
+            if (rim == null) {
+                rim = steeringGrip.GetComponentInChildren<Renderer>();
+            }
+            Vector3 center = rim != null ? rim.bounds.center : steeringGrip.position;
+            float radius = 0.16f;
+            if (rim != null) {
+                Vector3 ext = rim.bounds.extents;
+                radius = Mathf.Max(ext.x, Mathf.Max(ext.y, ext.z));
+                if (radius < 0.04f || radius > 0.6f) {
+                    radius = 0.16f;
+                }
+            }
+            Vector3 toDriver = ((armLeft.position + armRight.position) * 0.5f) - center;
+            toDriver.y = 0f;
+            if (toDriver.sqrMagnitude < 0.0001f) {
+                toDriver = -transform.forward;
+            }
+            toDriver.Normalize();
+            // The driver's own right. A cross of up and the direction to the driver points the
+            // other way, and that swap is what folded the arms across each other.
+            Vector3 side = transform.right;
+            left = center - side * radius * 0.7f + toDriver * 0.03f;
+            right = center + side * radius * 0.7f + toDriver * 0.03f;
+            return true;
+        }
+
+        static Transform FindNamed(Transform root, string boneName) {
+            if (root == null) {
+                return null;
+            }
+            Transform[] bones = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < bones.Length; i++) {
+                if (bones[i].name == boneName) {
+                    return bones[i];
+                }
+            }
+            return null;
+        }
+
+        void PutHand(Transform upper, Transform mid, Transform hand, Quaternion wristRest, Vector3 grip, float side) {
+            var joints = new System.Collections.Generic.List<Transform>();
+            Transform node = hand.parent;
+            while (node != null) {
+                joints.Add(node);
+                if (node == upper) {
+                    break;
+                }
+                node = node.parent;
+            }
+            if (joints.Count == 0 || joints[joints.Count - 1] != upper) {
+                return;
+            }
+            for (int iter = 0; iter < 8; iter++) {
+                for (int i = 0; i < joints.Count; i++) {
+                    Transform joint = joints[i];
+                    Vector3 toHand = hand.position - joint.position;
+                    Vector3 toGrip = grip - joint.position;
+                    if (toHand.sqrMagnitude < 0.000001f || toGrip.sqrMagnitude < 0.000001f) {
+                        continue;
+                    }
+                    joint.rotation = Quaternion.FromToRotation(toHand, toGrip) * joint.rotation;
+                }
+            }
+            // Elbow out to the side, then put the hand back on the rim
+            if (mid != null) {
+                Vector3 axis = hand.position - upper.position;
+                Vector3 elbow = Vector3.ProjectOnPlane(mid.position - upper.position, axis);
+                Vector3 pole = Vector3.ProjectOnPlane(upper.position + transform.right * side - upper.position, axis);
+                if (elbow.sqrMagnitude > 0.0001f && pole.sqrMagnitude > 0.0001f) {
+                    upper.rotation = Quaternion.FromToRotation(elbow, pole) * upper.rotation;
+                }
+            }
+            for (int iter = 0; iter < 4; iter++) {
+                for (int i = 0; i < joints.Count; i++) {
+                    Transform joint = joints[i];
+                    Vector3 toHand = hand.position - joint.position;
+                    Vector3 toGrip = grip - joint.position;
+                    if (toHand.sqrMagnitude < 0.000001f || toGrip.sqrMagnitude < 0.000001f) {
+                        continue;
+                    }
+                    joint.rotation = Quaternion.FromToRotation(toHand, toGrip) * joint.rotation;
+                }
+            }
+            hand.localRotation = wristRest;
         }
 
         void UpdateHead(float dt, float now) {

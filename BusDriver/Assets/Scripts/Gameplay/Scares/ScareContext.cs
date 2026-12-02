@@ -41,7 +41,9 @@ namespace BusDriver.Gameplay.Scares {
     // night's ScreenFade, which the death presenters keep black afterwards.
     public sealed class ScareOverlayState {
         // ShowOverlay's texture and opacity. Scale 1 fills the screen; larger crops in tighter.
+        // OverlayColor tints it. White leaves a picture unchanged; a null texture draws a flat tint.
         public Texture Overlay;
+        public Color OverlayColor = Color.white;
         public float OverlayAlpha;
         public float OverlayScale = 1f;
         // CctvStatic's opacity

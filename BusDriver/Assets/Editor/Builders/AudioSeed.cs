@@ -98,6 +98,7 @@ namespace BusDriver.Editor.Builders {
             S(SoundIds.HalDoorChime, AudioGroup.SfxCabin, true, false, "[door chime]"),
             S(SoundIds.HalWindowKnock, AudioGroup.Scares, true, false, "[knock on the window]"),
             S(SoundIds.HalStaticBurst, AudioGroup.SfxCabin, false, false),
+            Clip(S(SoundIds.HalCabinFlicker, AudioGroup.SfxCabin, false, false), "Others/CabinFlicker.wav", 0.6f),
             S(SoundIds.HalWhisperDriver, AudioGroup.Voice, false, false, "[whisper] driver…"),
             S(SoundIds.SanHeartbeatLoop, AudioGroup.Scares, false, true),
             S(SoundIds.DeathFallWind, AudioGroup.Scares, false, true),

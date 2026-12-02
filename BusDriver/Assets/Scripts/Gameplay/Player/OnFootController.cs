@@ -1,8 +1,11 @@
 using UnityEngine;
+using BusDriver.Core.Data;
 using BusDriver.Core.Util;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Input;
+using BusDriver.Gameplay.Scares;
 using BusDriver.Gameplay.Shift;
+using BusDriver.Gameplay.Views;
 
 namespace BusDriver.Gameplay.Player {
     // Walking around inside the parked bus. The rig lives at the scene root, not under the
@@ -32,6 +35,8 @@ namespace BusDriver.Gameplay.Player {
         PauseService pause;
         InputService input;
         ShiftDirector director;
+        GameRootConfig config;
+        ScarePlayer scares;
         float yaw;
         float pitch;
         float fallSpeed;
@@ -42,6 +47,15 @@ namespace BusDriver.Gameplay.Player {
             pause = shift.Game.Pause;
             input = shift.Game.Input;
             director = shift.Director;
+            scares = shift.ScarePlayer;
+            config = shift.Game.Config;
+            Dress();
+        }
+
+        void Dress() {
+            if (avatarRoot != null && avatarRoot.gameObject.activeInHierarchy) {
+                DriverAppearance.DressDriver(avatarRoot, config, PassengerPose.Standing);
+            }
         }
 
         internal float Sensitivity {
@@ -74,6 +88,7 @@ namespace BusDriver.Gameplay.Player {
         }
 
         void OnEnable() {
+            Dress();
             // Re-applied every time, the ignore can be lost when a collider is deactivated
             foreach (Collider ignored in ignoredColliders) {
                 if (ignored != null) {
@@ -98,11 +113,14 @@ namespace BusDriver.Gameplay.Player {
                 return;
             }
             Vector2 move = ExternalMove;
+            bool scareUp = scares != null && scares.FreezesLook;
             if (!ExternalControl && input != null) {
-                Vector2 look = InputService.ReadLook(input.Actions.OnFootLook);
-                float sens = Sensitivity;
-                yaw += look.x * sens * sensScale;
-                pitch = Mathf.Clamp(pitch + look.y * PitchSign * sens * sensScale, -pitchLimit, pitchLimit);
+                if (!scareUp) {
+                    Vector2 look = InputService.ReadLook(input.Actions.OnFootLook);
+                    float sens = Sensitivity;
+                    yaw += look.x * sens * sensScale;
+                    pitch = Mathf.Clamp(pitch + look.y * PitchSign * sens * sensScale, -pitchLimit, pitchLimit);
+                }
                 move = input.Actions.Move.ReadValue<Vector2>();
             }else if (!ExternalControl) {
                 move = Vector2.zero;
@@ -117,6 +135,12 @@ namespace BusDriver.Gameplay.Player {
             fallSpeed = controller.isGrounded ? -1f : fallSpeed + gravity * Time.deltaTime;
             velocity.y = fallSpeed;
             controller.Move(velocity * Time.deltaTime);
+            if (avatarRoot != null) {
+                AnimatedPassengerView body = avatarRoot.GetComponentInChildren<AnimatedPassengerView>();
+                if (body != null) {
+                    body.SetLocomotion(new Vector3(velocity.x, 0f, velocity.z).magnitude);
+                }
+            }
         }
 
         bool ResultsUp() {

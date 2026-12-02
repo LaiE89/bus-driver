@@ -3,20 +3,23 @@ using System.Collections.Generic;
 using BusDriver.Core.Data;
 using BusDriver.Core.Rules;
 using BusDriver.Core.Util;
+using BusDriver.Gameplay.Attention;
 using BusDriver.Gameplay.Audio;
 using BusDriver.Gameplay.Bus;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Player;
 using BusDriver.Gameplay.Scares;
 using BusDriver.Gameplay.Shift;
+using BusDriver.Gameplay.Views;
 using UnityEngine;
 
 namespace BusDriver.Gameplay.Sanity {
     // Tier presentation for the simple sanity spiral. Crossing under 75 starts the sounds, the
     // CCTV flicker and the cabin-light flicker, and those keep going at every sanity below that.
-    // Crossing under 50 adds the road pictures and a knock at the driver's window or the door
-    // window, with a figure standing outside that glass. Those keep going below 50 too. T3 adds
-    // the red fog. No HUD number.
+    // Crossing under 50 adds the monster models on the road and a knock at the driver's window
+    // or the door window, with one standing outside that glass. Footsteps under 50 can also
+    // leave one standing behind the driver's seat. Those keep going below 50 too. Under 25
+    // the fog turns red and blood falls around the bus. No HUD number.
     public sealed class SanityFx : MonoBehaviour {
         static readonly string[] AmbientSounds = {
             SoundIds.HalFootstepsBehind, SoundIds.HalDoorChime, SoundIds.HalStaticBurst, SoundIds.HalWhisperDriver,
@@ -31,7 +34,7 @@ namespace BusDriver.Gameplay.Sanity {
         [Tooltip("Chance a due scare sound actually fires (rest reschedule quietly)")]
         [SerializeField] [Range(0.2f, 1f)] float soundFireChance = 0.55f;
         [SerializeField] float cabinFlickerSeconds = 0.7f;
-        [SerializeField] FloatRange cabinFlickerGap = new FloatRange(2.5f, 5.5f);
+        [SerializeField] FloatRange cabinFlickerGap = new FloatRange(3.5f, 10f);
 
         [Header("T2 — obstacles [TUNE]")]
         [SerializeField] FloatRange obstacleInterval = new FloatRange(36f, 62f);
@@ -42,28 +45,33 @@ namespace BusDriver.Gameplay.Sanity {
         [SerializeField] [Range(0f, 1f)] float walkerChance = 0.45f;
         [SerializeField] FloatRange walkerAhead = new FloatRange(80f, 120f);
         [SerializeField] float walkerMetresPerSecond = 3.4f;
-        [Tooltip("World height of a picture standing on the road, whatever its pixel size")]
-        [SerializeField] float spriteHeight = 3.2f;
         [Tooltip("How far above the road the bottom of the picture sits")]
         [SerializeField] float spriteLift = 0.05f;
         [Tooltip("Fraction of speed kept when the bus runs through a picture")]
         [SerializeField] [Range(0f, 1f)] float hitSpeedKeep = 0.4f;
         [Tooltip("Sanity lost when the bus runs through a picture")]
         [SerializeField] float obstacleSanityHit = -10f;
-        [SerializeField] float hitFlashSeconds = 0.7f;
-        [Tooltip("1 fills the screen. Larger zooms the picture past the edges")]
-        [SerializeField] float hitFlashScale = 1.85f;
         [SerializeField] int maxObstacles = 3;
 
         [Header("Window knock, under 50 [TUNE]")]
         [SerializeField] FloatRange knockInterval = new FloatRange(22f, 48f);
         [SerializeField] float knockLookSeconds = 3.2f;
-        [Tooltip("World height of the figure outside the window")]
-        [SerializeField] float knockSpriteHeight = 1.8f;
-        [Tooltip("How far the driver must turn, in degrees, before a knock becomes a jumpscare")]
-        [SerializeField] float knockLookYaw = 40f;
+        [Tooltip("How far, in degrees, the driver can be off the figure and still set off the jumpscare")]
+        [SerializeField] float knockLookYaw = 55f;
         [Tooltip("Seconds the figure stays in view after the driver looks, before the jumpscare")]
         [SerializeField] float knockScareDelay = 0.5f;
+        [Tooltip("How long the view swims after the red flash")]
+        [SerializeField] float nauseaSeconds = 4f;
+
+        [Header("Behind the seat, under 50 [TUNE]")]
+        [Tooltip("Seconds after the footsteps start before the figure appears behind the driver")]
+        [SerializeField] float behindSeatDelay = 5f;
+        [Tooltip("How long that figure stays before it is gone")]
+        [SerializeField] float behindSeatSeconds = 5f;
+        [Tooltip("How long the cabin camera must keep the figure in frame before the jumpscare")]
+        [SerializeField] float behindSeatLookSeconds = 0.75f;
+        [Tooltip("Sanity lost when the CCTV shows that figure")]
+        [SerializeField] float behindSeatSanityHit = -10f;
 
         [Header("Heartbeat [TUNE]")]
         [Tooltip("A looping heartbeat while driving below this sanity")]
@@ -71,7 +79,8 @@ namespace BusDriver.Gameplay.Sanity {
 
         [Header("T3 — fog [TUNE]")]
         [SerializeField] float fogDensityAtT3 = 0.055f;
-        [SerializeField] Color fogColorAtT3 = new Color(0.45f, 0.02f, 0.02f, 1f);
+        // Pure dark red: as dim as the night fog, so the distance stays black, but the hue is red.
+        [SerializeField] Color fogColorAtT3 = new Color(0.12f, 0f, 0f, 1f);
         [SerializeField] float fogFadeSeconds = 12f;
 
         ShiftServices shift;
@@ -90,11 +99,19 @@ namespace BusDriver.Gameplay.Sanity {
         bool knockOnDoor;
         float knockLookUntil;
         float knockScareAt;
-        Sprite knockSprite;
         GameObject knockFigure;
+        SoundHandle knockSound;
+        GameObject behindFigure;
+        float behindUntil;
+        float behindLooked;
+        float behindSpawnAt;
         float baseFogDensity;
         Color baseFogColor;
+        FogMode baseFogMode;
         bool baseFogEnabled;
+        float driverFarClip;
+        float onFootFarClip;
+        bool clipsCaptured;
         bool fogCaptured;
         bool wantRedFog;
         float fogBlend;
@@ -104,6 +121,7 @@ namespace BusDriver.Gameplay.Sanity {
         // Which bands are already scheduled, so falling further does not restart them
         bool under75;
         bool under50;
+        BloodRain blood;
 
         public void Init(ShiftServices services, SanitySystem system) {
             shift = services;
@@ -117,6 +135,11 @@ namespace BusDriver.Gameplay.Sanity {
                 shadow = gameObject.AddComponent<CabinShadow>();
             }
             shadow.Init(services, system, heartbeatBelow);
+            blood = GetComponent<BloodRain>();
+            if (blood == null) {
+                blood = gameObject.AddComponent<BloodRain>();
+            }
+            blood.Init(services);
         }
 
         void OnDestroy() {
@@ -129,8 +152,7 @@ namespace BusDriver.Gameplay.Sanity {
             StopCameraFlicker();
             StopHeartbeat();
             RestoreFog();
-            ClearKnockFigure();
-            ClearObstacles();
+            ClearAllHallucinations();
         }
 
         void HandleTier(SanityTier tier) {
@@ -143,7 +165,11 @@ namespace BusDriver.Gameplay.Sanity {
             }
             // Fog keeps easing even outside Driving so a mid-fade exit doesn't snap
             TickFog(Time.deltaTime);
-            if (shift.Director == null || shift.Director.State != ShiftState.Driving) {
+            bool driving = shift.Director != null && shift.Director.State == ShiftState.Driving;
+            if (blood != null) {
+                blood.SetRaining(driving && sanity.Value < SanityCore.Tier3Below);
+            }
+            if (!driving) {
                 StopHeartbeat();
                 return;
             }
@@ -160,13 +186,31 @@ namespace BusDriver.Gameplay.Sanity {
                     StopCameraFlicker();
                 }
             }
+            // Standing up ends every hallucination, including one already behind the seat.
+            if (IsOnFoot()) {
+                ClearAllHallucinations();
+            }
             // Under 50, and still under it at 25 and 0. The under-75 effects stay on as well.
-            if (value < SanityCore.Tier2Below) {
+            if (!IsOnFoot() && value < SanityCore.Tier2Below) {
                 TickObstacles();
                 TickKnock();
+                TickBehindSeat();
             } else if (knockActive) {
                 EndKnock();
+                DropBehindSeat();
+            } else {
+                DropBehindSeat();
             }
+        }
+
+        bool IsOnFoot() {
+            return shift.Mode != null && shift.Mode.Mode == PlayerMode.OnFoot;
+        }
+
+        void ClearAllHallucinations() {
+            EndKnock();
+            ClearObstacles();
+            DropBehindSeat();
         }
 
         bool IsViewingCctv() {
@@ -195,6 +239,133 @@ namespace BusDriver.Gameplay.Sanity {
             SoundHandle handle = shift.Game.Audio.Play(id);
             if (!handle.IsNone) {
                 shift.Game.Audio.SetVolume(handle, soundVolumeBoost);
+            }
+            if (id == SoundIds.HalFootstepsBehind && !handle.IsNone) {
+                TryBehindSeat();
+            }
+        }
+
+        // Under 50, footsteps always leave a standing model behind the driver, a few seconds after they start.
+        void TryBehindSeat() {
+            if (IsOnFoot() || sanity.Value >= SanityCore.Tier2Below) {
+                return;
+            }
+            behindSpawnAt = Time.time + Mathf.Max(0f, behindSeatDelay);
+        }
+
+        void TickBehindSeat() {
+            if (behindFigure == null) {
+                if (behindSpawnAt <= 0f || Time.time < behindSpawnAt) {
+                    return;
+                }
+                behindSpawnAt = 0f;
+                // Already on the cabin camera: the figure would be in frame the moment it appeared.
+                if (IsViewingCctv()) {
+                    return;
+                }
+                ShowBehindSeat();
+                return;
+            }
+            if (SeenOnCctv(behindFigure)) {
+                behindLooked += Time.deltaTime;
+                if (behindLooked >= behindSeatLookSeconds) {
+                    ClearBehindSeat();
+                    if (behindSeatSanityHit != 0f) {
+                        sanity.Apply(behindSeatSanityHit, SanityReason.Scare);
+                    }
+                    PlayJumpScare();
+                    return;
+                }
+            } else {
+                behindLooked = 0f;
+            }
+            if (Time.time >= behindUntil) {
+                ClearBehindSeat();
+            }
+        }
+
+        // The live cabin camera has the figure in frame, past the seat partition.
+        bool SeenOnCctv(GameObject figure) {
+            if (!IsViewingCctv() || figure == null || shift.Cctv.ActiveCctv == null) {
+                return false;
+            }
+            Camera camera = shift.Cctv.ActiveCamera;
+            AnimatedPassengerView view = figure.GetComponentInChildren<AnimatedPassengerView>();
+            Vector3 point = view != null && view.Head != null
+                ? view.Head.position
+                : figure.transform.position + Vector3.up * 1.6f;
+            return PlayerAttention.Sees(camera, point, shift.Cctv.ActiveCctv.ObserveRange);
+        }
+
+        void ShowBehindSeat() {
+            ClearBehindSeat();
+            GameObject model = PickModel();
+            Transform bus = shift.Bus != null ? shift.Bus.transform : null;
+            if (model == null || bus == null) {
+                return;
+            }
+            behindFigure = new GameObject("SanityBehindSeat");
+            behindFigure.transform.SetParent(bus, false);
+            behindFigure.transform.localPosition = BehindSeatLocal(bus);
+            Camera cabin = CabinCamera();
+            Vector3 face = cabin != null ? cabin.transform.position - behindFigure.transform.position : bus.forward;
+            face.y = 0f;
+            if (face.sqrMagnitude < 0.0001f) {
+                face = bus.forward;
+            }
+            behindFigure.transform.rotation = Quaternion.LookRotation(face.normalized, Vector3.up);
+            PlaceModel(behindFigure.transform, model, false, false);
+            if (cabin != null) {
+                AnimatedPassengerView view = behindFigure.GetComponentInChildren<AnimatedPassengerView>();
+                if (view != null) {
+                    view.SetLookAt(cabin.transform, 1f);
+                    view.SetTell(TellId.HeadTrack, 1f);
+                    view.PlayReaction(ReactionId.TurnToCamera);
+                }
+            }
+            behindUntil = Time.time + Mathf.Max(0.5f, behindSeatSeconds);
+        }
+
+        // Just behind the seat back, feet on the cabin floor, on the driver's side.
+        Vector3 BehindSeatLocal(Transform bus) {
+            float floor = shift.Cabin != null
+                ? bus.InverseTransformPoint(shift.Cabin.StandPointWorld).y
+                : 0.55f;
+            DriverSeat seat = shift.Bus.GetComponentInChildren<DriverSeat>(true);
+            Vector3 seatLocal = new Vector3(-0.7f, floor, 4.15f);
+            float behind = 0.45f;
+            if (seat != null) {
+                BoxCollider box = seat.GetComponent<BoxCollider>();
+                if (box != null) {
+                    seatLocal = bus.InverseTransformPoint(seat.transform.TransformPoint(box.center));
+                    behind = box.size.z * 0.5f + 0.45f;
+                } else {
+                    seatLocal = bus.InverseTransformPoint(seat.transform.position);
+                }
+            }
+            return new Vector3(seatLocal.x, floor, seatLocal.z - behind);
+        }
+
+        Camera CabinCamera() {
+            if (shift.Cctv == null || shift.Cctv.Cameras == null || shift.Cctv.Cameras.Count == 0) {
+                return null;
+            }
+            CctvCamera cabin = shift.Cctv.Cameras[0];
+            return cabin != null ? cabin.Camera : null;
+        }
+
+        // Standing up, or sanity climbing past 50, also drops a figure that has not appeared yet.
+        void DropBehindSeat() {
+            behindSpawnAt = 0f;
+            ClearBehindSeat();
+        }
+
+        void ClearBehindSeat() {
+            behindUntil = 0f;
+            behindLooked = 0f;
+            if (behindFigure != null) {
+                Destroy(behindFigure);
+                behindFigure = null;
             }
         }
 
@@ -261,20 +432,18 @@ namespace BusDriver.Gameplay.Sanity {
             }
             cabinTimer = Next(cabinFlickerGap);
             shift.CabinLights.Flicker(lightOwner, cabinFlickerSeconds);
+            if (shift.Game != null && shift.Game.Audio != null) {
+                shift.Game.Audio.Play(SoundIds.HalCabinFlicker);
+            }
         }
 
         // A knock on the driver's window or the door window, only under 50 and while rolling with
         // the doors shut. The picture stands outside that pane, and the knock plays there. Looking
-        // at it holds for a second, then the jumpscare plays.
+        // at it holds for half a second, then the jumpscare plays.
         void TickKnock() {
-            if (!RollingWithDoorsShut()) {
-                EndKnock();
-                return;
-            }
             if (knockActive) {
                 if (knockScareAt > 0f) {
                     if (Time.time >= knockScareAt) {
-                        Sprite picture = knockSprite;
                         EndKnock();
                         if (shift.Bus != null) {
                             shift.Bus.KnockSpeed(hitSpeedKeep);
@@ -282,13 +451,21 @@ namespace BusDriver.Gameplay.Sanity {
                         if (sanity != null && obstacleSanityHit != 0f) {
                             sanity.Apply(obstacleSanityHit, SanityReason.Scare);
                         }
-                        PlayJumpScare(picture);
+                        PlayJumpScare();
                     }
-                } else if (Time.time >= knockLookUntil) {
-                    EndKnock();
-                } else if (LookingAtKnock()) {
-                    knockScareAt = Time.time + knockScareDelay;
+                    return;
                 }
+                if (LookingAtKnock()) {
+                    knockScareAt = Time.time + knockScareDelay;
+                    return;
+                }
+                // The figure stays for the whole knock. The sound is what guarantees it is there.
+                if (Time.time >= knockLookUntil && !KnockAudible()) {
+                    EndKnock();
+                }
+                return;
+            }
+            if (!RollingWithDoorsShut()) {
                 return;
             }
             knockTimer -= Time.deltaTime;
@@ -297,34 +474,105 @@ namespace BusDriver.Gameplay.Sanity {
             }
             knockTimer = Next(knockInterval);
             knockOnDoor = rng.Next(2) == 0;
-            knockSprite = PickSprite();
             knockActive = true;
             knockLookUntil = Time.time + knockLookSeconds;
             ShowKnockFigure();
-            if (shift.Game != null && shift.Game.Audio != null && knockFigure != null) {
-                shift.Game.Audio.PlayAt(SoundIds.HalWindowKnock, knockFigure.transform.position);
+            if (knockFigure == null) {
+                knockActive = false;
+                return;
             }
+            if (shift.Game != null && shift.Game.Audio != null) {
+                knockSound = shift.Game.Audio.PlayAt(SoundIds.HalWindowKnock, knockFigure.transform.position);
+            }
+        }
+
+        bool KnockAudible() {
+            return shift.Game != null && shift.Game.Audio != null && shift.Game.Audio.IsPlaying(knockSound);
         }
 
         void EndKnock() {
             knockActive = false;
             knockScareAt = 0f;
+            knockSound = SoundHandle.None;
             ClearKnockFigure();
         }
 
-        // The picture stands just outside the glass, so looking over shows it through the pane.
+        // A monster stands just outside the glass, face at the pane, looking in.
         void ShowKnockFigure() {
             ClearKnockFigure();
-            if (knockSprite == null || shift.Bus == null) {
+            GameObject model = PickModel();
+            if (model == null || shift.Bus == null) {
                 return;
             }
+            Transform bus = shift.Bus.transform;
+            Vector3 eye = EyeLocal(bus);
+            Vector3 local;
+            if (!PaneBesideDriver(knockOnDoor, eye, out local)) {
+                local = knockOnDoor ? new Vector3(1.55f, 1.9f, 4.6f) : new Vector3(-1.55f, 1.9f, 4.6f);
+            }
+            float outward = local.x - eye.x;
+            if (Mathf.Abs(outward) < 0.05f) {
+                outward = knockOnDoor ? 1f : -1f;
+            }
+            outward = Mathf.Sign(outward);
+            float paneX = local.x;
+            float paneY = local.y;
             knockFigure = new GameObject("SanityKnock");
-            knockFigure.transform.SetParent(shift.Bus.transform, false);
-            knockFigure.transform.localPosition = knockOnDoor
-                ? new Vector3(1.55f, 0.7f, 4.75f)
-                : new Vector3(-1.55f, 0.85f, 4.55f);
-            knockFigure.transform.localRotation = Quaternion.LookRotation(knockOnDoor ? Vector3.right : Vector3.left, Vector3.up);
-            PlaceSprite(knockFigure.transform, knockSprite, knockSpriteHeight);
+            knockFigure.transform.SetParent(bus, false);
+            // Beside the glass, face turned in. The face is then lifted to the pane so it looks through it.
+            knockFigure.transform.localRotation = Quaternion.LookRotation(new Vector3(-outward, 0f, 0f), Vector3.up);
+            knockFigure.transform.localPosition = new Vector3(paneX + outward * 0.55f, 0f, local.z);
+            PlaceModel(knockFigure.transform, model, true, false);
+            PullFaceToGlass(knockFigure.transform, bus, paneX, outward);
+            SeatOnGround(knockFigure.transform, bus);
+            RaiseFaceToWindow(knockFigure.transform, bus, paneY);
+        }
+
+        // The side pane nearest the driver: the driver's window, or the door glass on the other side.
+        bool PaneBesideDriver(bool right, Vector3 eye, out Vector3 localCenter) {
+            localCenter = default;
+            Renderer[] renderers = shift.Bus.GetComponentsInChildren<Renderer>(true);
+            Transform bus = shift.Bus.transform;
+            float best = float.PositiveInfinity;
+            bool found = false;
+            for (int i = 0; i < renderers.Length; i++) {
+                Renderer renderer = renderers[i];
+                if (renderer == null || !renderer.enabled) {
+                    continue;
+                }
+                string name = renderer.name;
+                if (name.Contains("Front") || name.Contains("Strut")) {
+                    continue;
+                }
+                bool pane = name.Contains("Window_Side") || name.Contains("WindowFrame_Driver") || name.Contains("DoorGlass");
+                if (!pane) {
+                    continue;
+                }
+                Vector3 center = bus.InverseTransformPoint(renderer.bounds.center);
+                if ((center.x > eye.x) != right) {
+                    continue;
+                }
+                float score = Mathf.Abs(center.z - eye.z) + Mathf.Abs(center.y - eye.y) * 0.15f;
+                if (!right && name.Contains("Driver")) {
+                    score -= 0.5f;
+                }
+                if (right && name.Contains("DoorGlass")) {
+                    score -= 0.5f;
+                }
+                if (score < best) {
+                    best = score;
+                    localCenter = center;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        Vector3 EyeLocal(Transform bus) {
+            if (shift.DriverLook != null) {
+                return bus.InverseTransformPoint(shift.DriverLook.transform.position);
+            }
+            return new Vector3(-0.7f, 1.9f, 4.6f);
         }
 
         void ClearKnockFigure() {
@@ -348,9 +596,15 @@ namespace BusDriver.Gameplay.Sanity {
         }
 
         bool LookingAtKnock() {
+            if (knockFigure == null || shift.Bus == null) {
+                return false;
+            }
             float yaw = shift.Attention != null ? shift.Attention.DriverYaw
                 : (shift.DriverLook != null ? shift.DriverLook.Yaw : 0f);
-            return knockOnDoor ? yaw >= knockLookYaw : yaw <= -knockLookYaw;
+            Transform bus = shift.Bus.transform;
+            Vector3 to = bus.InverseTransformPoint(knockFigure.transform.position) - EyeLocal(bus);
+            float target = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            return Mathf.Abs(Mathf.DeltaAngle(yaw, target)) <= knockLookYaw;
         }
 
         void TickObstacles() {
@@ -368,8 +622,8 @@ namespace BusDriver.Gameplay.Sanity {
             if (shift.Bus == null || shift.Tracker == null || shift.Tracker.Path == null) {
                 return;
             }
-            Sprite sprite = PickSprite();
-            if (sprite == null) {
+            GameObject model = PickModel();
+            if (model == null) {
                 return;
             }
             bool approaches = rng.NextDouble() < walkerChance;
@@ -383,17 +637,16 @@ namespace BusDriver.Gameplay.Sanity {
 
             GameObject root = new GameObject("SanityObstacle");
             SanityObstacle obstacle = root.AddComponent<SanityObstacle>();
-            obstacle.Picture = sprite;
             obstacle.Approaches = approaches;
             obstacle.RouteDistance = distance;
             obstacle.Lateral = lateral;
             PlaceOnRoad(obstacle);
-            float width = PlaceSprite(root.transform, sprite, spriteHeight);
+            float height = PlaceModel(root.transform, model, false, approaches);
 
             BoxCollider box = root.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            float height = Mathf.Max(0.2f, spriteHeight);
-            box.size = new Vector3(Mathf.Max(0.2f, width), height, 1.5f);
+            height = Mathf.Max(0.2f, height);
+            box.size = new Vector3(0.7f, height, 0.7f);
             box.center = new Vector3(0f, height * 0.5f, 0f);
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
@@ -402,32 +655,130 @@ namespace BusDriver.Gameplay.Sanity {
             obstacles.Add(obstacle);
         }
 
-        // Bottom of the picture sits on the road. Scale ignores the PNG's pixel size.
-        float PlaceSprite(Transform root, Sprite sprite, float height) {
-            float units = sprite.bounds.size.y;
-            float scale = units > 0.001f ? height / units : 1f;
-            GameObject visual = new GameObject("Sprite");
-            visual.transform.SetParent(root, false);
-            SpriteRenderer renderer = visual.AddComponent<SpriteRenderer>();
-            renderer.sprite = sprite;
-            visual.transform.localScale = new Vector3(scale, scale, 1f);
-            visual.transform.localPosition = new Vector3(-sprite.bounds.center.x * scale, -sprite.bounds.min.y * scale, 0f);
-            return sprite.bounds.size.x * scale;
+        // The view's root is the standing figure's feet. Drop it so the lowest foot sits on the root,
+        // which the caller has already put on the road. A window figure also looks in at the driver.
+        float PlaceModel(Transform root, GameObject prefab, bool faceAtWindow, bool walking) {
+            GameObject body = Instantiate(prefab, root, false);
+            body.name = "Monster";
+            body.transform.localPosition = Vector3.zero;
+            body.transform.localRotation = Quaternion.identity;
+            AnimatedPassengerView view = body.GetComponent<AnimatedPassengerView>();
+            if (view != null) {
+                view.SetPose(PassengerPose.Standing);
+                if (walking) {
+                    view.SetLocomotion(WalkPlayback());
+                }
+                if (faceAtWindow && shift.DriverLook != null) {
+                    view.SetLookAt(shift.DriverLook.transform, 1f);
+                    view.SetTell(TellId.HeadTrack, 1f);
+                    view.PlayReaction(ReactionId.TurnToCamera);
+                }
+            }
+            float feet = LowestFoot(body.transform, root);
+            Vector3 at = body.transform.localPosition;
+            at.y -= feet;
+            body.transform.localPosition = at;
+            Transform head = view != null && view.Head != null ? view.Head : FindNamed(body.transform, "spine_006");
+            float headY = head != null ? root.InverseTransformPoint(head.position).y : 1.7f;
+            return Mathf.Max(0.6f, headY);
         }
 
-        Sprite PickSprite() {
-            GameRootConfig config = shift.Game != null ? shift.Game.Config : null;
-            if (config == null || config.sanityObstacles == null || config.sanityObstacles.Length == 0) {
-                return null;
+        // Under the sprint cutoff, so a figure coming down the road plays its walk.
+        float WalkPlayback() {
+            return Mathf.Min(Mathf.Max(0.4f, walkerMetresPerSecond), 2.9f);
+        }
+
+        // The face ends just outside the pane. The feet stay where they are.
+        void PullFaceToGlass(Transform figure, Transform bus, float paneX, float outward) {
+            AnimatedPassengerView view = figure.GetComponentInChildren<AnimatedPassengerView>();
+            Transform face = view != null && view.Face != null ? view.Face : (view != null ? view.Head : null);
+            if (face == null) {
+                return;
             }
-            for (int attempt = 0; attempt < 8; attempt++) {
-                Sprite sprite = config.sanityObstacles[rng.Next(config.sanityObstacles.Length)];
-                if (sprite != null) {
-                    return sprite;
+            float faceX = bus.InverseTransformPoint(face.position).x;
+            float goal = paneX + outward * 0.06f;
+            Vector3 local = figure.localPosition;
+            local.x += goal - faceX;
+            figure.localPosition = local;
+        }
+
+        // A standing head is below the glass, so the figure looks up at the window. Raise it until the face is level with the pane.
+        void RaiseFaceToWindow(Transform figure, Transform bus, float paneY) {
+            AnimatedPassengerView view = figure.GetComponentInChildren<AnimatedPassengerView>();
+            Transform face = view != null && view.Face != null ? view.Face : (view != null ? view.Head : null);
+            if (face == null) {
+                return;
+            }
+            float lift = paneY - bus.InverseTransformPoint(face.position).y;
+            if (lift <= 0f) {
+                return;
+            }
+            Vector3 local = figure.localPosition;
+            local.y += lift;
+            figure.localPosition = local;
+        }
+
+        void SeatOnGround(Transform figure, Transform bus) {
+            Vector3 local = figure.localPosition;
+            Vector3 world = bus.TransformPoint(new Vector3(local.x, 0f, local.z));
+            float ground = RoadHeight(world) + spriteLift;
+            Vector3 seated = bus.InverseTransformPoint(new Vector3(world.x, ground, world.z));
+            local.y = seated.y;
+            figure.localPosition = local;
+        }
+
+        float LowestFoot(Transform body, Transform space) {
+            string[] names = { "toe_L", "toe_R", "foot_L", "foot_R" };
+            float lowest = float.PositiveInfinity;
+            for (int i = 0; i < names.Length; i++) {
+                Transform bone = FindNamed(body, names[i]);
+                if (bone == null) {
+                    continue;
+                }
+                lowest = Mathf.Min(lowest, space.InverseTransformPoint(bone.position).y);
+            }
+            return float.IsPositiveInfinity(lowest) ? 0f : lowest;
+        }
+
+        static Transform FindNamed(Transform root, string boneName) {
+            Transform[] bones = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < bones.Length; i++) {
+                if (bones[i].name == boneName) {
+                    return bones[i];
                 }
             }
             return null;
         }
+
+        // A monster's true form. The Guest stays out: it has no other model.
+        GameObject PickModel() {
+            GameRootConfig config = shift.Game != null ? shift.Game.Config : null;
+            if (config == null || config.monsters == null) {
+                return null;
+            }
+            int count = 0;
+            for (int i = 0; i < config.monsters.Length; i++) {
+                if (config.monsters[i] != null && config.monsters[i].artView != null) {
+                    count++;
+                }
+            }
+            if (count == 0) {
+                return null;
+            }
+            int pick = rng.Next(count);
+            for (int i = 0; i < config.monsters.Length; i++) {
+                MonsterDefinition monster = config.monsters[i];
+                if (monster == null || monster.artView == null) {
+                    continue;
+                }
+                if (pick == 0) {
+                    return monster.artView;
+                }
+                pick--;
+            }
+            return null;
+        }
+
 
         // In the lane the bus is actually driving, kept on the pavement.
         float LaneLateral(float distance) {
@@ -473,11 +824,15 @@ namespace BusDriver.Gameplay.Sanity {
                         next = limit;
                     }
                 }
-                if (next >= obstacle.RouteDistance) {
-                    continue;
+                bool moving = next < obstacle.RouteDistance;
+                if (moving) {
+                    obstacle.RouteDistance = next;
+                    PlaceOnRoad(obstacle);
                 }
-                obstacle.RouteDistance = next;
-                PlaceOnRoad(obstacle);
+                AnimatedPassengerView view = obstacle.GetComponentInChildren<AnimatedPassengerView>();
+                if (view != null) {
+                    view.SetLocomotion(moving ? WalkPlayback() : 0f);
+                }
             }
         }
 
@@ -508,7 +863,6 @@ namespace BusDriver.Gameplay.Sanity {
             if (obstacle == null) {
                 return;
             }
-            Sprite picture = obstacle.Picture;
             obstacles.Remove(obstacle);
             Destroy(obstacle.gameObject);
             if (shift.Bus != null) {
@@ -517,38 +871,53 @@ namespace BusDriver.Gameplay.Sanity {
             if (sanity != null && obstacleSanityHit != 0f) {
                 sanity.Apply(obstacleSanityHit, SanityReason.Scare);
             }
-            PlayJumpScare(picture);
+            PlayJumpScare();
         }
 
-        void PlayJumpScare(Sprite picture) {
+        // A red flash, then the view swims. The picture stays out in the world.
+        void PlayJumpScare() {
             if (shift.Game != null && shift.Game.Audio != null) {
                 shift.Game.Audio.Play(SoundIds.ScareStartleSting);
             }
-            if (shift.Shake != null) {
-                StartCoroutine(JumpScareShake());
-            }
-            if (shift.ScareOverlay != null) {
-                Texture texture = picture != null ? picture.texture : null;
-                StartCoroutine(JumpScareFlash(texture));
-            }
+            StartCoroutine(NauseaRoutine());
         }
 
-        IEnumerator JumpScareShake() {
-            shift.Shake.SetShake(shakeOwner, 1f);
-            yield return new WaitForSeconds(0.35f);
-            shift.Shake.SetShake(shakeOwner, 0f);
-        }
-
-        IEnumerator JumpScareFlash(Texture picture) {
+        IEnumerator NauseaRoutine() {
             ScareOverlayState overlay = shift.ScareOverlay;
-            overlay.Overlay = picture;
-            overlay.OverlayScale = hitFlashScale;
-            overlay.OverlayAlpha = 1f;
-            yield return new WaitForSeconds(hitFlashSeconds);
-            if (shift != null && shift.ScareOverlay == overlay && overlay.Overlay == picture) {
-                overlay.OverlayAlpha = 0f;
+            if (overlay != null) {
                 overlay.Overlay = null;
                 overlay.OverlayScale = 1f;
+                overlay.OverlayColor = new Color(0.72f, 0.02f, 0.03f, 1f);
+                overlay.OverlayAlpha = 0.82f;
+            }
+            yield return new WaitForSeconds(0.4f);
+            float fade = 0.35f;
+            for (float t = 0f; t < fade; t += Time.deltaTime) {
+                if (overlay != null) {
+                    overlay.OverlayAlpha = Mathf.Lerp(0.82f, 0f, t / fade);
+                }
+                yield return null;
+            }
+            if (overlay != null) {
+                overlay.OverlayAlpha = 0f;
+                overlay.Overlay = null;
+                overlay.OverlayColor = Color.white;
+                overlay.OverlayScale = 1f;
+            }
+            if (shift == null || shift.Shake == null) {
+                yield break;
+            }
+            float seconds = Mathf.Max(0.5f, nauseaSeconds);
+            for (float t = 0f; t < seconds; t += Time.deltaTime) {
+                float ease = 1f;
+                if (t > seconds - 1.2f) {
+                    ease = Mathf.Clamp01((seconds - t) / 1.2f);
+                }
+                shift.Shake.SetNausea(ease);
+                yield return null;
+            }
+            if (shift != null && shift.Shake != null) {
+                shift.Shake.SetNausea(0f);
             }
         }
 
@@ -611,6 +980,7 @@ namespace BusDriver.Gameplay.Sanity {
                 knockActive = false;
                 ClearKnockFigure();
                 ClearObstacles();
+                DropBehindSeat();
             }
             under50 = pictures;
         }
@@ -621,6 +991,7 @@ namespace BusDriver.Gameplay.Sanity {
             }
             baseFogDensity = RenderSettings.fogDensity;
             baseFogColor = RenderSettings.fogColor;
+            baseFogMode = RenderSettings.fogMode;
             baseFogEnabled = RenderSettings.fog;
             fogCaptured = true;
         }
@@ -648,8 +1019,58 @@ namespace BusDriver.Gameplay.Sanity {
                 return;
             }
             RenderSettings.fog = true;
-            RenderSettings.fogDensity = Mathf.Lerp(baseFogDensity, fogDensityAtT3, fogBlend);
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            // Never thinner than the night fog, so the red tint cannot open the view out.
+            float thick = Mathf.Max(baseFogDensity, fogDensityAtT3);
+            RenderSettings.fogDensity = Mathf.Lerp(Mathf.Max(baseFogDensity, 0.012f), thick, fogBlend);
             RenderSettings.fogColor = Color.Lerp(baseFogColor, fogColorAtT3, fogBlend);
+            HoldViewRange();
+        }
+
+        // The night fog already hides the world past this distance. The cameras stop there too.
+        void HoldViewRange() {
+            CaptureClips();
+            float limit = NightHideDistance();
+            ClampFar(shift != null ? shift.DriverCamera : null, driverFarClip, limit);
+            ClampFar(shift != null ? shift.OnFootCamera : null, onFootFarClip, limit);
+        }
+
+        void CaptureClips() {
+            if (clipsCaptured || shift == null) {
+                return;
+            }
+            if (shift.DriverCamera != null) {
+                driverFarClip = shift.DriverCamera.farClipPlane;
+            }
+            if (shift.OnFootCamera != null) {
+                onFootFarClip = shift.OnFootCamera.farClipPlane;
+            }
+            clipsCaptured = true;
+        }
+
+        static void ClampFar(Camera camera, float original, float limit) {
+            if (camera == null || original <= 1f) {
+                return;
+            }
+            camera.farClipPlane = Mathf.Min(original, limit);
+        }
+
+        // Where exponential-squared fog of the night density is already about 95% opaque.
+        float NightHideDistance() {
+            float density = Mathf.Max(0.004f, baseFogDensity);
+            return 2.078f / (density * 1.201122f);
+        }
+
+        void RestoreClips() {
+            if (!clipsCaptured || shift == null) {
+                return;
+            }
+            if (shift.DriverCamera != null && driverFarClip > 1f) {
+                shift.DriverCamera.farClipPlane = driverFarClip;
+            }
+            if (shift.OnFootCamera != null && onFootFarClip > 1f) {
+                shift.OnFootCamera.farClipPlane = onFootFarClip;
+            }
         }
 
         void RestoreFog() {
@@ -657,8 +1078,10 @@ namespace BusDriver.Gameplay.Sanity {
                 return;
             }
             RenderSettings.fog = baseFogEnabled;
+            RenderSettings.fogMode = baseFogMode;
             RenderSettings.fogDensity = baseFogDensity;
             RenderSettings.fogColor = baseFogColor;
+            RestoreClips();
         }
 
         float Next(FloatRange range) {

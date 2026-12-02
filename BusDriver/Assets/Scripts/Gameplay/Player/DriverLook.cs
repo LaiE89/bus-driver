@@ -2,6 +2,7 @@ using UnityEngine;
 using BusDriver.Gameplay.Bus;
 using BusDriver.Gameplay.Flow;
 using BusDriver.Gameplay.Input;
+using BusDriver.Gameplay.Scares;
 using BusDriver.Gameplay.Shift;
 
 namespace BusDriver.Gameplay.Player {
@@ -40,6 +41,7 @@ namespace BusDriver.Gameplay.Player {
         PauseService pause;
         InputService input;
         ShiftDirector director;
+        ScarePlayer scares;
 
         // ShiftContext, with the input adapters (§4.5 step 3)
         public void Init(ShiftServices shift) {
@@ -47,6 +49,7 @@ namespace BusDriver.Gameplay.Player {
             pause = shift.Game.Pause;
             input = shift.Game.Input;
             director = shift.Director;
+            scares = shift.ScarePlayer;
         }
 
         internal float Sensitivity {
@@ -118,7 +121,7 @@ namespace BusDriver.Gameplay.Player {
         }
 
         void Update() {
-            if (input == null || watched != null || (pause != null && pause.IsPaused) || (cctv != null && cctv.IsViewingCCTV) || ResultsUp()) {
+            if (input == null || watched != null || (pause != null && pause.IsPaused) || (cctv != null && cctv.IsViewingCCTV) || ResultsUp() || ScareUp()) {
                 return;
             }
             Vector2 look = InputService.ReadLook(input.Actions.DrivingLook);
@@ -127,6 +130,10 @@ namespace BusDriver.Gameplay.Player {
             // Positive pitch looks up
             pitch = Mathf.Clamp(pitch + look.y * PitchSign * sens * sensScale, pitchMin, pitchMax);
             transform.localRotation = Quaternion.Euler(-pitch, yaw, 0f);
+        }
+
+        bool ScareUp() {
+            return scares != null && scares.FreezesLook;
         }
 
         bool ResultsUp() {

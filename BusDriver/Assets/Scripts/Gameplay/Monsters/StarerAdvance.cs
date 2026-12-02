@@ -185,7 +185,8 @@ namespace BusDriver.Gameplay.Monsters {
             }
             passenger.View.SetTell(TellId.HeadTrack, 1f);
             passenger.View.SetTell(TellId.Stillness, StarerRules.Stillness((int)brain.Stage));
-            passenger.View.SetTell(TellId.EyesWide, brain.Threat / 100f);
+            // The wide-eye spheres read as two white discs on the CCTV once the lens scare has played.
+            passenger.View.SetTell(TellId.EyesWide, LensPlayed ? 0f : brain.Threat / 100f);
         }
 
         void HandleStageChanged(MonsterBrain owner, ThreatStage from, ThreatStage to) {

@@ -28,8 +28,9 @@ namespace BusDriver.Gameplay.Monsters {
         float stride;
         Transform trackedCamera;
         bool shaking;
-        const float ShakeMetres = 0.012f;
-        const float ShakeHz = 14f;
+        // A tight jitter: a few millimetres, about three times the old rate.
+        const float ShakeMetres = 0.0045f;
+        const float ShakeHz = 42f;
         // On foot the camera sees most of the aisle. The shake only starts when the gaze is on the gazer.
         const float DirectLookDegrees = 12f;
 

@@ -18,8 +18,14 @@ namespace BusDriver.Gameplay.Player {
         Vector3 basePosition;
         Quaternion baseRotation;
         float time;
+        float nausea;
 
         public float Amplitude { get; private set; }
+
+        // 0 clears it. A slow roll, separate from the fast scare shake.
+        public void SetNausea(float amount) {
+            nausea = Mathf.Clamp01(amount);
+        }
 
         void Awake() {
             basePosition = transform.localPosition;
@@ -40,7 +46,7 @@ namespace BusDriver.Gameplay.Player {
         }
 
         void LateUpdate() {
-            if (Amplitude <= 0f) {
+            if (Amplitude <= 0f && nausea <= 0f) {
                 transform.localPosition = basePosition;
                 transform.localRotation = baseRotation;
                 return;
@@ -48,6 +54,9 @@ namespace BusDriver.Gameplay.Player {
             time += Time.deltaTime * frequency;
             Vector3 offset = new Vector3(Noise(0f), Noise(17f), 0f) * (maxOffset * Amplitude);
             Vector3 angles = new Vector3(Noise(31f), Noise(47f), Noise(59f) * 0.5f) * (maxAngle * Amplitude);
+            float swim = Time.time;
+            offset += new Vector3(Mathf.Sin(swim * 1.3f), Mathf.Sin(swim * 0.9f) * 0.65f, 0f) * (0.035f * nausea);
+            angles += new Vector3(Mathf.Sin(swim * 1.1f) * 3.5f, Mathf.Sin(swim * 0.7f) * 5f, Mathf.Sin(swim * 0.85f) * 7f) * nausea;
             transform.localPosition = basePosition + offset;
             transform.localRotation = baseRotation * Quaternion.Euler(angles);
         }
@@ -57,6 +66,7 @@ namespace BusDriver.Gameplay.Player {
         }
 
         void OnDisable() {
+            nausea = 0f;
             transform.localPosition = basePosition;
             transform.localRotation = baseRotation;
         }

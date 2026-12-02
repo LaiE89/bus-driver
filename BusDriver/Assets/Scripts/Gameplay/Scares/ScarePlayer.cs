@@ -65,6 +65,26 @@ namespace BusDriver.Gameplay.Scares {
 
         public bool IsPlaying { get { return playing.Count > 0; } }
         public int PlayingCount { get { return playing.Count; } }
+
+        // A jump-scare screen is up: a startle, monster or kill scare, or a full-screen picture
+        // (the road and window hallucinations set the overlay without a scare definition).
+        // Ambient rumbles do not count. Look reads the mouse device itself, so disabling the
+        // input map (LockInput) does not stop the camera.
+        public bool FreezesLook {
+            get {
+                ScareOverlayState overlay = Overlay;
+                if (overlay != null && (overlay.OverlayAlpha > 0.001f || overlay.HandsProgress > 0.001f)) {
+                    return true;
+                }
+                for (int i = 0; i < playing.Count; i++) {
+                    ScareDefinition definition = playing[i].Definition;
+                    if (definition != null && definition.tier != ScareTier.Ambient) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
         public ScareOverlayState Overlay { get { return shift != null ? shift.ScareOverlay : null; } }
         public bool Reduced {
             get { return shift != null && shift.Game.Settings.Current.scareIntensity == ScareIntensity.Reduced; }
@@ -226,6 +246,7 @@ namespace BusDriver.Gameplay.Scares {
             ScareOverlayState state = shift.ScareOverlay;
             instance.Overlay = true;
             state.Overlay = step.overlay != null ? (Texture)step.overlay : defaultOverlay;
+            state.OverlayColor = Color.white;
             state.OverlayScale = 1f;
             yield return Flash(step, value => state.OverlayAlpha = value);
             state.OverlayAlpha = 0f;

@@ -4196,6 +4196,7 @@ Update the status as tickets move: `Todo`, `Doing`, `Blocked (<reason>)` or `Don
 | `hal.door_chime` | SfxCabin | 3D | | | `[door chime]` |
 | `hal.window_knock` | Scares | 3D | | | `[knock on the window]` |
 | `hal.static_burst` | SfxCabin | 2D | | | |
+| `hal.cabin_flicker` | SfxCabin | 2D | | Plays with each cabin-light flicker under sanity 75 | |
 | `hal.whisper_driver` | Voice | 2D | | A whispered line in the cabin | `[whisper] driver…` |
 | `san.heartbeat_loop` | Scares | 2D | ✓ | Plays while driving below sanity 25. Assign the clip; leave placeholder off | |
 | `death.fall_wind` | Scares | 2D | ✓ | | |
