@@ -140,6 +140,191 @@ namespace BusDriver.Tests.PlayMode.Monsters {
             yield return FlowTestUtil.WaitFor(() => shift.Death.IsDying, 15f, "the death");
         }
 
+        // The Gazer's is watched on the camera that set it off: it gets up, runs, and only its face
+        // is back in the driver's own view
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Gazer_IsWatchedOnTheCamera_UntilTheJumpscare([Values(2, 9)] int row) {
+            ShiftServices[] started = new ShiftServices[1];
+            yield return KillSequenceTests.StartNight(saveRoot, started);
+            ShiftServices shift = started[0];
+            MonsterBrain brain = KillSequenceTests.SpawnSeated(shift, "gazer", KillSequenceTests.Seat(shift, row, 1), "look06", requireKillSequence: false);
+            GazerRush rush = brain.GetComponent<GazerRush>();
+            shift.Cctv.Show(0);
+            yield return null;
+            Vector3 seat = shift.Cabin.PassengerRoot.InverseTransformPoint(brain.Passenger.transform.position);
+            yield return FlowTestUtil.WaitFor(() => rush.IsRushing, 20f, "the rush");
+            Assert.Less(Vector3.Distance(seat, shift.Cabin.PassengerRoot.InverseTransformPoint(brain.Passenger.transform.position)), 0.6f, "it sets off from its own seat");
+            bool sprinted = false;
+            int frame = 0;
+            float began = Time.time;
+            while (!shift.ScarePlayer.IsPlaying && Time.time - began < 10f) {
+                Assert.IsTrue(shift.Cctv.IsViewingCCTV, "the run is on the camera");
+                Assert.IsFalse(shift.DriverLook.IsWatching, "the driver's head doesn't turn");
+                AnimatedPassengerView view = brain.Passenger.View as AnimatedPassengerView;
+                sprinted = sprinted || (view != null && view.IsSprinting);
+                if (frame++ % 4 == 0) {
+                    Capture($"watch_cctv_r{row}_{Mathf.RoundToInt((Time.time - began) * 100f):000}", shift.Cctv.ActiveCamera);
+                }
+                yield return null;
+            }
+            Debug.Log($"[WATCH] gazer on camera, row {row}: {Time.time - began:0.00}s from the rush to the scare");
+            Assert.IsTrue(sprinted, "it was seen sprinting");
+            yield return FlowTestUtil.WaitFor(() => !shift.Cctv.IsViewingCCTV, 1f, "the driver's view");
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsFalse(shift.Cctv.IsViewingCCTV, "the jumpscare isn't on the camera");
+            Assert.IsTrue(shift.ScarePlayer.IsPlaying, "the kill scare");
+            Capture($"watch_cctv_r{row}_kill", shift.Cctv.ActiveCamera);
+            yield return FlowTestUtil.WaitFor(() => shift.Death.IsDying, 15f, "the death");
+        }
+
+        // The Guest's and the Mimic's rush: the driver's head has to come round to them
+        IEnumerator Rush(string id, int row, System.Action<ShiftServices, MonsterBrain> provoke, System.Func<MonsterBrain, bool> rushing) {
+            ShiftServices[] started = new ShiftServices[1];
+            yield return KillSequenceTests.StartNight(saveRoot, started);
+            ShiftServices shift = started[0];
+            MonsterBrain brain = KillSequenceTests.SpawnSeated(shift, id, KillSequenceTests.Seat(shift, row, 1), "look06", requireKillSequence: false);
+            yield return null;
+            provoke(shift, brain);
+            yield return FlowTestUtil.WaitFor(() => rushing(brain), 60f, "the rush");
+            Assert.IsFalse(shift.Cctv.IsViewingCCTV, "the view is the driver's own");
+            shift.Cctv.Cycle();
+            Assert.IsFalse(shift.Cctv.IsViewingCCTV, "and stays there");
+            Camera eyes = shift.Mode.DriverCamera;
+            bool sprintedInView = false;
+            float firstSeen = -1f;
+            int frame = 0;
+            float began = Time.time;
+            while (!shift.ScarePlayer.IsPlaying && Time.time - began < 10f) {
+                yield return null;
+                AnimatedPassengerView view = brain.Passenger.View as AnimatedPassengerView;
+                Vector3 seen = eyes.WorldToViewportPoint(brain.Passenger.Head.position);
+                bool inView = seen.z > 0f && seen.x > 0f && seen.x < 1f && seen.y > 0f && seen.y < 1f;
+                Vector3 at = shift.Bus.transform.InverseTransformPoint(brain.Passenger.transform.position);
+                // Whenever any of it can be seen, it is already up and running
+                if (inView && !shift.ScarePlayer.IsPlaying) {
+                    Assert.IsTrue(view != null && view.IsSprinting, $"{id} came into view at {at} ({seen}) not running");
+                    Assert.Less(Vector3.Angle(brain.Passenger.transform.forward, shift.Bus.transform.forward), 30f, $"{id} came into view facing the wrong way at {at}");
+                    Assert.Less(Mathf.Abs(at.x - 0.1f), 0.25f, $"{id} came into view out of the aisle, at {at}");
+                    if (firstSeen < 0f) {
+                        firstSeen = Time.time;
+                        Debug.Log($"[WATCH] {id} row {row} first seen {Time.time - began:0.00}s in, at {at}");
+                    }
+                }
+                if (inView && view != null && view.IsSprinting) {
+                    // Past the backrest, which hides the aisle from the seat itself
+                    // once the head is round
+                    float lean = Time.time - firstSeen < 0.3f ? 0f : shift.Bus.transform.InverseTransformPoint(eyes.transform.position).x;
+                    Assert.IsTrue(lean > -0.35f || shift.ScarePlayer.IsPlaying, $"the driver's eyes are at x {lean:0.00}, behind the backrest");
+                    sprintedInView = true;
+                }
+                if (frame++ % 4 == 0) {
+                    Capture($"watch_{id}_r{row}_{Mathf.RoundToInt((Time.time - began) * 100f):000}", eyes);
+                }
+            }
+            Debug.Log($"[WATCH] {id} row {row}: {Time.time - began:0.00}s from the rush to the scare");
+            Assert.IsTrue(sprintedInView, id + " was seen sprinting");
+            Assert.IsTrue(shift.ScarePlayer.IsPlaying, "the kill scare");
+            yield return new WaitForSeconds(0.3f);
+            Capture($"watch_{id}_r{row}_kill", shift.Cctv.ActiveCamera);
+            Assert.IsFalse(shift.Cctv.IsHomeLocked);
+            yield return FlowTestUtil.WaitFor(() => shift.Death.IsDying, 15f, "the death");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Guest_FromTheBack_TheDriverWatchesItCome() {
+            return Rush("guest", 9, (shift, brain) => brain.GetComponent<GuestStrike>().SendMessage("BeginRush"), brain => brain.GetComponent<GuestStrike>().IsRushing);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Guest_FromTheFront_TheDriverWatchesItCome() {
+            return Rush("guest", 2, (shift, brain) => brain.GetComponent<GuestStrike>().SendMessage("BeginRush"), brain => brain.GetComponent<GuestStrike>().IsRushing);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Mimic_OutOfHumans_TheDriverWatchesItCome() {
+            return Rush("mimic", 6, (shift, brain) => {
+                shift.DebugRiders.SpawnSeated(new RiderSpec { lookId = "look03" }, KillSequenceTests.Seat(shift, 5, 2));
+                Time.timeScale = 1f;
+            }, brain => brain.GetComponent<MimicHunt>().IsRushing);
+        }
+
+        // The Guest sprints when the doors open at the last stop; here it is told to straight away
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Guest_AtTheLastStop_TheDriverWatchesItCome() {
+            return Rush("guest", 4, (shift, brain) => brain.GetComponent<GuestStrike>().SendMessage("BeginRush"), brain => brain.GetComponent<GuestStrike>().IsRushing);
+        }
+
+        sealed class Spared : BusDriver.Gameplay.Death.IDeathPreventer {
+            public bool ExpelsMonster { get { return false; } }
+
+            public bool TryPrevent(BusDriver.Gameplay.Death.DeathReport report) {
+                return true;
+            }
+        }
+
+        // From the seat furthest to the driver's own side, and a death that is called off at the end
+        [UnityTest, Timeout(300000)]
+        public IEnumerator SparedDriver_GetsTheirViewBack() {
+            ShiftServices[] started = new ShiftServices[1];
+            yield return KillSequenceTests.StartNight(saveRoot, started);
+            ShiftServices shift = started[0];
+            Spared spared = new Spared();
+            shift.Death.AddPreventer(spared);
+            BusSeat seat = null;
+            foreach (BusSeat each in shift.Cabin.Seats) {
+                if (seat == null || shift.Bus.transform.InverseTransformPoint(each.transform.position).x < shift.Bus.transform.InverseTransformPoint(seat.transform.position).x - 0.01f) {
+                    seat = each;
+                }
+            }
+            MonsterBrain brain = KillSequenceTests.SpawnSeated(shift, "guest", seat, "look06", requireKillSequence: false);
+            GuestStrike rush = brain.GetComponent<GuestStrike>();
+            Transform neck = shift.DriverLook.transform;
+            Vector3 at = neck.localPosition;
+            Quaternion facing = neck.localRotation;
+            shift.Cctv.Show(0);
+            rush.SendMessage("BeginRush");
+            Assert.IsFalse(shift.Cctv.IsViewingCCTV);
+            float most = 0f;
+            Camera eyes = shift.Mode.DriverCamera;
+            while (rush.IsRushing) {
+                Vector3 to = shift.Bus.transform.InverseTransformDirection(eyes.transform.forward);
+                most = Mathf.Max(most, Mathf.Abs(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg));
+                yield return null;
+            }
+            Assert.Greater(most, 120f, "the driver turned round");
+            yield return null;
+            Assert.IsFalse(shift.Death.IsDying);
+            Assert.IsFalse(shift.Cctv.IsHomeLocked);
+            Assert.Less(Vector3.Distance(at, neck.localPosition), 0.001f, "back in the seat");
+            Assert.Less(Quaternion.Angle(facing, neck.localRotation), 1f, "facing the road");
+            shift.Cctv.Cycle();
+            Assert.IsTrue(shift.Cctv.IsViewingCCTV, "the cameras work again");
+        }
+
+        // A driver already looking over their shoulder doesn't see it jump to the back of the bus
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Guest_AlreadyInView_RunsFromItsOwnSeat() {
+            ShiftServices[] started = new ShiftServices[1];
+            yield return KillSequenceTests.StartNight(saveRoot, started);
+            ShiftServices shift = started[0];
+            Camera eyes = shift.Mode.DriverCamera;
+            MonsterBrain seen = null;
+            foreach (BusSeat seat in shift.Cabin.Seats) {
+                shift.DriverLook.SetLook(100f, 0f);
+                Vector3 at = eyes.WorldToViewportPoint(seat.transform.position + Vector3.up * 0.7f);
+                if (at.z > 0f && at.x > 0.1f && at.x < 0.9f) {
+                    seen = KillSequenceTests.SpawnSeated(shift, "guest", seat, "look06", requireKillSequence: false);
+                    break;
+                }
+            }
+            Assert.IsNotNull(seen, "no seat can be seen from the driver's shoulder");
+            float z = shift.Cabin.PassengerRoot.InverseTransformPoint(seen.transform.position).z;
+            shift.DriverLook.SetLook(100f, 0f);
+            seen.GetComponent<GuestStrike>().SendMessage("BeginRush");
+            Assert.Less(Mathf.Abs(shift.Cabin.PassengerRoot.InverseTransformPoint(seen.transform.position).z - z), 0.5f);
+            yield return FlowTestUtil.WaitFor(() => shift.ScarePlayer.IsPlaying, 10f, "the kill scare");
+        }
+
         // SKM_Bus_00: the cabin floor and the step well, bus-local
         const float CabinFloor = 0.839f;
         const float StepWell = 0.539f;

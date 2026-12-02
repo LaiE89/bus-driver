@@ -5,6 +5,12 @@ using UnityEngine;
 namespace BusDriver.Gameplay.Monsters {
     // Out of the seat, up the aisle, then the last step to the driver. True once it is close enough to kill.
     static class AisleRush {
+        // The same, as the driver sees it: it keeps to its mark until it is about to come into view
+        public static bool Step(Passenger passenger, BusCabin cabin, RushWatch watch, float metresPerSecond, float reachMetres, ref float travelled) {
+            watch.Tick();
+            return watch.Going && Step(passenger, cabin, metresPerSecond, reachMetres, ref travelled);
+        }
+
         public static bool Step(Passenger passenger, BusCabin cabin, float metresPerSecond, float reachMetres, ref float travelled) {
             if (passenger == null || cabin == null || passenger.State != PassengerState.Seated) {
                 return false;

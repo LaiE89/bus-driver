@@ -30,6 +30,7 @@ namespace BusDriver.Gameplay.Monsters {
         bool seatHeld;
         bool motionHeld;
         float stride;
+        readonly RushWatch watch = new RushWatch();
 
         public int Taken { get { return taken; } }
         public bool IsRushing { get { return rushing; } }
@@ -46,6 +47,7 @@ namespace BusDriver.Gameplay.Monsters {
                 return;
             }
             if (!brain.IsActive || shift.Director == null || shift.Director.State != ShiftState.Driving) {
+                watch.End();
                 return;
             }
             if (passenger.WasKicked) {
@@ -55,7 +57,7 @@ namespace BusDriver.Gameplay.Monsters {
                 if (OnFoot() || passenger.State != PassengerState.Seated) {
                     return;
                 }
-                bool reached = AisleRush.Step(passenger, shift.Cabin, RushSpeed(), Reach(), ref stride);
+                bool reached = AisleRush.Step(passenger, shift.Cabin, watch, RushSpeed(), Reach(), ref stride);
                 MonsterSounds.PlayTravel(shift, SoundIds.MonMimicSprint, passenger.transform, ref stride);
                 if (reached) {
                     KillDriver();
@@ -82,6 +84,7 @@ namespace BusDriver.Gameplay.Monsters {
                 brain.Reveal();
                 HoldSeat();
                 HoldMotion();
+                watch.Begin(shift, passenger, RushSpeed());
             }
             timer = 0f;
         }
@@ -131,6 +134,7 @@ namespace BusDriver.Gameplay.Monsters {
         void OnDestroy() {
             ReleaseSeat();
             ReleaseMotion();
+            watch.End();
         }
 
         bool TryTakeHuman() {
@@ -228,8 +232,10 @@ namespace BusDriver.Gameplay.Monsters {
                 rushing = false;
                 ReleaseSeat();
                 ReleaseMotion();
+                watch.End();
                 return;
             }
+            watch.End();
             StartCoroutine(PlayKill());
         }
 
@@ -256,6 +262,7 @@ namespace BusDriver.Gameplay.Monsters {
                     rushing = false;
                     ReleaseSeat();
                     ReleaseMotion();
+                    watch.End();
                 }
             } finally {
                 if (scare != null && scare != source) {

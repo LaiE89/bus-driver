@@ -37,6 +37,7 @@ namespace BusDriver.Gameplay.Bus {
         Volume cctvVolume;
         FilmGrain grain;
         GameServices game;
+        int homeLocks;
 
         // The feed's film grain; the tunnel turns it up to 1.0 (§3.3)
         public float DefaultGrain { get { return 0.8f; } }
@@ -70,7 +71,25 @@ namespace BusDriver.Gameplay.Bus {
             ShowHome();
         }
 
+        // Something holds the driver's eyes off the feed (a monster's sprint): the home view comes up
+        // and the cycle key does nothing until it lets go. A scare's Show still works.
+        public bool IsHomeLocked { get { return homeLocks > 0; } }
+
+        public void LockHome() {
+            homeLocks++;
+            ShowHome();
+        }
+
+        public void UnlockHome() {
+            if (homeLocks > 0) {
+                homeLocks--;
+            }
+        }
+
         public void Cycle() {
+            if (IsHomeLocked) {
+                return;
+            }
             ActiveIndex++;
             if (ActiveIndex >= cameras.Length) {
                 ActiveIndex = -1;

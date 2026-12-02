@@ -868,6 +868,22 @@ namespace BusDriver.Gameplay.Passengers {
             }
         }
 
+        // Out of the seat and onto a mark in the cabin at once, sprinting on the spot: for when nobody
+        // is looking
+        public void RushFrom(Vector3 cabinLocal, Vector3 facing, float metresPerSecond) {
+            if (!IsAboard || Cabin == null || State != PassengerState.Seated) {
+                return;
+            }
+            if (Seat != null) {
+                VacateSeat();
+            }
+            transform.localPosition = cabinLocal;
+            if (facing.sqrMagnitude > 0.0001f) {
+                transform.localRotation = Quaternion.LookRotation(facing);
+            }
+            SetLocomotion(metresPerSecond);
+        }
+
         // A sprint that got where it was going: it stands there while the kill plays
         public void StopRush() {
             SetLocomotion(0f);
